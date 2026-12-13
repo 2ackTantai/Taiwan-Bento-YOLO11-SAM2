@@ -1,15 +1,31 @@
+
+# ================= IDE Settings =================
+
+# VS Code
+.vscode/
+*.code-workspace
+.history/
+
 # PyCharm
 .idea/
 *.iml
 
-# Python
+# ================= Python =================
 __pycache__/
 *.pyc
 *.pyo
+*.pyd
 .venv/
 venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# Dataset
+# ================= Jupyter =================
+.ipynb_checkpoints/
+
+# ================= Dataset =================
 train/
 valid/
 val/
@@ -18,10 +34,10 @@ bento_data/
 food_data/
 *.cache
 
-# Training results
+# ================= Training Results =================
 runs/
 
-# Model weights
+# ================= Model Weights =================
 *.pt
 *.pth
 *.onnx
@@ -32,26 +48,29 @@ runs/
 !/merged_bento_v2/weights/sam2.1_t.pt
 !/merged_bento_v2/weights/yolo11n.pt
 
-# Local settings
+# ================= Local Settings =================
 resolved_data.yaml
 
-# Private information
+# ================= Private Information =================
 .env
 .env.*
 *.token
 *.key
 *.pem
 
-# Backup
+# ================= Backup =================
 .git_backup/
 merge_test-master/
 
-# Archives
+# ================= Archives =================
 *.zip
 *.rar
 *.tar.gz
 
-# System files
+# ================= System Files =================
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# ================= Logs =================
+*.log
