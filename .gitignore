@@ -1,0 +1,57 @@
+# PyCharm
+.idea/
+*.iml
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Dataset
+train/
+valid/
+val/
+test/
+bento_data/
+food_data/
+*.cache
+
+# Training results
+runs/
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+*.engine
+
+# Allow selected weights
+!/merged_bento_v2/weights/best.pt
+!/merged_bento_v2/weights/sam2.1_t.pt
+!/merged_bento_v2/weights/yolo11n.pt
+
+# Local settings
+resolved_data.yaml
+
+# Private information
+.env
+.env.*
+*.token
+*.key
+*.pem
+
+# Backup
+.git_backup/
+merge_test-master/
+
+# Archives
+*.zip
+*.rar
+*.tar.gz
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini

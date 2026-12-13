@@ -1,0 +1,360 @@
+
+from pathlib import Path
+import yaml
+from ultralytics import YOLO
+import torch
+
+
+# ================= 設定區（V3 優化訓練版） =================
+
+DATASET_DIR = Path(__file__).resolve().parent.parent
+
+MODEL_WEIGHTS = "yolo11n.pt"
+
+# 基本訓練參數
+EPOCHS = 40
+PATIENCE = 15
+LR0 = 0.0005
+LRF = 0.01
+CLOSE_MOSAIC = 10
+IMGSZ = 640
+BATCH_SIZE = 16
+
+# 優化器設定
+OPTIMIZER = "AdamW"
+WEIGHT_DECAY = 0.0005
+WARMUP_EPOCHS = 3.0
+COS_LR = True
+
+# 資料增強設定
+HSV_H = 0.01
+HSV_S = 0.3
+HSV_V = 0.2
+DEGREES = 5.0
+TRANSLATE = 0.1
+SCALE = 0.3
+FLIPLR = 0.5
+FLIPUD = 0.0
+MOSAIC = 0.5
+MIXUP = 0.0
+
+# 系統設定
+WORKERS = 0
+CACHE = False
+AMP = True
+SEED = 42
+SAVE_PERIOD = 10
+
+# 輸出位置
+PROJECT_DIR = str(DATASET_DIR / "runs" / "bento_foodseg")
+RUN_NAME = "yolo11n_v3_optimized_640"
+
+RUN_TEST_VAL = True
+
+# ==========================================================
+
+def prepare_data_yaml(dataset_dir: Path) -> Path:
+    """讀取原始 YAML，並重新設定資料集路徑。"""
+
+    src_yaml = dataset_dir / "data.yaml"
+
+    if not src_yaml.is_file():
+        alt_yaml = dataset_dir / "data"
+
+        if alt_yaml.is_file():
+            src_yaml = alt_yaml
+        else:
+            raise FileNotFoundError(
+                f"找不到 data.yaml 或 data 檔於：{dataset_dir}"
+            )
+
+    with open(src_yaml, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+
+    root_abs = dataset_dir.resolve()
+    data["path"] = root_abs.as_posix()
+
+    train_candidate = root_abs / "train" / "images"
+    valid_candidate = root_abs / "valid" / "images"
+    val_candidate = root_abs / "val" / "images"
+    test_candidate = root_abs / "test" / "images"
+
+    # 設定訓練集
+    if train_candidate.is_dir():
+        data["train"] = "train/images"
+    else:
+        raise FileNotFoundError(
+            f"找不到訓練集：{train_candidate}"
+        )
+
+    # 設定驗證集
+    if valid_candidate.is_dir():
+        data["val"] = "valid/images"
+
+    elif val_candidate.is_dir():
+        data["val"] = "val/images"
+
+    else:
+        raise FileNotFoundError("找不到驗證集資料夾")
+
+    # 設定測試集
+    if test_candidate.is_dir():
+        data["test"] = "test/images"
+    else:
+        data.pop("test", None)
+
+    # 確認類別設定
+    names = data.get("names", [])
+
+    if not names:
+        raise ValueError("data.yaml 缺少 names 類別設定")
+
+    if data.get("nc", len(names)) != len(names):
+        raise ValueError("data.yaml 的 nc 與 names 數量不一致")
+
+    # 輸出修正後的 YAML
+    resolved_yaml = root_abs / "resolved_data.yaml"
+
+    with open(resolved_yaml, "w", encoding="utf-8") as f:
+        yaml.safe_dump(
+            data,
+            f,
+            allow_unicode=True,
+            sort_keys=False
+        )
+
+    return resolved_yaml
+
+
+def print_per_class_metrics(
+    metrics,
+    class_names: dict[int, str]
+) -> None:
+    """印出每個類別的偵測指標。"""
+
+    box = metrics.box
+
+    # 建立實際評估類別 ID 與指標索引的對應
+    class_indices = {
+        int(class_id): i
+        for i, class_id in enumerate(box.ap_class_index)
+    }
+
+    print("\n" + "=" * 85)
+    print("各類別偵測指標明細")
+    print("=" * 85)
+
+    for class_id, cname in sorted(class_names.items()):
+
+        if class_id not in class_indices:
+            print(
+                f"[{class_id}] {cname:<14} | "
+                "N/A（此類別沒有可用的評估指標）"
+            )
+            continue
+
+        idx = class_indices[class_id]
+
+        precision, recall, map50, map95 = box.class_result(idx)
+
+        print(
+            f"[{class_id}] {cname:<14} | "
+            f"P: {precision:.4f} | "
+            f"R: {recall:.4f} | "
+            f"mAP50: {map50:.4f} | "
+            f"mAP50-95: {map95:.4f}"
+        )
+
+    print("=" * 85)
+
+
+def main():
+
+    # ================= 確認資料集 =================
+
+    dataset_path = Path(DATASET_DIR)
+
+    if not dataset_path.is_dir():
+        raise FileNotFoundError(
+            f"找不到資料集資料夾：{dataset_path.resolve()}"
+        )
+
+    yaml_path = prepare_data_yaml(dataset_path)
+
+    # ================= 選擇運算裝置 =================
+
+    device = 0 if torch.cuda.is_available() else "cpu"
+
+    print("\n" + "=" * 60)
+    print("YOLO11n 便當食物辨識模型－正式訓練")
+    print("=" * 60)
+
+    print(f"資料集位置：{dataset_path}")
+    print(f"設定檔位置：{yaml_path}")
+    print(f"模型權重：{MODEL_WEIGHTS}")
+    print(f"訓練輪數：{EPOCHS}")
+    print(f"圖片大小：{IMGSZ} x {IMGSZ}")
+    print(f"Batch Size：{BATCH_SIZE}")
+    print(f"Optimizer：{OPTIMIZER}")
+    print(f"初始學習率：{LR0}")
+    print(f"使用裝置：{device}")
+
+    if torch.cuda.is_available():
+
+        gpu_name = torch.cuda.get_device_name(0)
+
+        gpu_memory = (
+            torch.cuda.get_device_properties(0).total_memory
+            / 1024 ** 3
+        )
+
+        print(f"GPU：{gpu_name}")
+        print(f"GPU 記憶體：{gpu_memory:.2f} GB")
+
+    else:
+        print("警告：目前使用 CPU 訓練，速度可能較慢。")
+
+    print("=" * 60 + "\n")
+
+    # ================= 載入官方模型 =================
+
+    model = YOLO(MODEL_WEIGHTS)
+
+    # ================= 正式訓練 =================
+
+    results = model.train(
+
+        # 資料集與基本參數
+        data=str(yaml_path),
+        epochs=EPOCHS,
+        patience=PATIENCE,
+        imgsz=IMGSZ,
+        batch=BATCH_SIZE,
+
+        # 優化器與學習率
+        optimizer=OPTIMIZER,
+        lr0=LR0,
+        lrf=LRF,
+        cos_lr=COS_LR,
+        weight_decay=WEIGHT_DECAY,
+        warmup_epochs=WARMUP_EPOCHS,
+
+        # 資料增強
+        hsv_h=HSV_H,
+        hsv_s=HSV_S,
+        hsv_v=HSV_V,
+        degrees=DEGREES,
+        translate=TRANSLATE,
+        scale=SCALE,
+        fliplr=FLIPLR,
+        flipud=FLIPUD,
+        mosaic=MOSAIC,
+        mixup=MIXUP,
+        close_mosaic=CLOSE_MOSAIC,
+
+        # 硬體與效能
+        device=device,
+        workers=WORKERS,
+        cache=CACHE,
+        amp=AMP and torch.cuda.is_available(),
+
+        # 模型訓練設定
+        pretrained=True,
+        resume=False,
+        seed=SEED,
+        deterministic=True,
+
+        # 儲存與驗證
+        save=True,
+        save_period=SAVE_PERIOD,
+        val=True,
+        plots=True,
+        verbose=True,
+
+        # 輸出資料夾
+        project=PROJECT_DIR,
+        name=RUN_NAME,
+        exist_ok=False,
+    )
+
+    # ================= 訓練結果 =================
+
+    save_dir = Path(results.save_dir)
+
+    best_weights = save_dir / "weights" / "best.pt"
+    last_weights = save_dir / "weights" / "last.pt"
+
+    print("\n" + "=" * 60)
+    print("模型訓練完成！")
+    print("=" * 60)
+
+    print(f"訓練結果：{save_dir}")
+    print(f"最佳權重：{best_weights}")
+    print(f"最後權重：{last_weights}")
+
+    if not best_weights.is_file():
+        raise FileNotFoundError(
+            f"找不到訓練完成的最佳權重：{best_weights}"
+        )
+
+    # ================= 最終模型評估 =================
+
+    if RUN_TEST_VAL:
+
+        with open(yaml_path, "r", encoding="utf-8") as f:
+            cfg = yaml.safe_load(f) or {}
+
+        raw_names = cfg.get("names", {})
+
+        if isinstance(raw_names, dict):
+
+            class_names = {
+                int(k): str(v)
+                for k, v in raw_names.items()
+            }
+
+        else:
+
+            class_names = {
+                i: str(v)
+                for i, v in enumerate(raw_names)
+            }
+
+        split_to_eval = "test" if "test" in cfg else "val"
+
+        print(
+            f"\n開始使用 best.pt "
+            f"於 [{split_to_eval}] 資料集進行評估..."
+        )
+
+        val_model = YOLO(str(best_weights))
+
+        metrics = val_model.val(
+            data=str(yaml_path),
+            split=split_to_eval,
+            imgsz=IMGSZ,
+            batch=BATCH_SIZE,
+            device=device,
+            workers=WORKERS,
+            plots=True,
+            project=str(save_dir),
+            name=f"final_{split_to_eval}",
+            exist_ok=False,
+        )
+
+        print("\n" + "=" * 60)
+        print(f"最終模型評估結果：{split_to_eval}")
+        print("=" * 60)
+
+        print(f"Precision： {metrics.box.mp:.4f}")
+        print(f"Recall：    {metrics.box.mr:.4f}")
+        print(f"mAP50：     {metrics.box.map50:.4f}")
+        print(f"mAP50-95：  {metrics.box.map:.4f}")
+
+        print_per_class_metrics(metrics, class_names)
+
+    print("\n所有訓練及評估流程完成！")
+
+
+if __name__ == "__main__":
+    main()
