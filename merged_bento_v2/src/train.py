@@ -1,21 +1,24 @@
-
 from pathlib import Path
 import yaml
 from ultralytics import YOLO
 import torch
 
 
-# ================= 設定區（V3 優化訓練版） =================
+# ================= 設定區（V4 優化訓練版） =================
 
 DATASET_DIR = Path(__file__).resolve().parent.parent
 
-MODEL_WEIGHTS = "yolo11n.pt"
+# 使用官方預訓練權重重新訓練
+# 不使用上一輪訓練完成的 best.pt
+MODEL_WEIGHTS = str(
+    DATASET_DIR / "weights" / "yolo11n.pt"
+)
 
 # 基本訓練參數
-EPOCHS = 40
-PATIENCE = 15
-LR0 = 0.0005
-LRF = 0.01
+EPOCHS = 80
+PATIENCE = 20
+LR0 = 0.001
+LRF = 0.1
 CLOSE_MOSAIC = 10
 IMGSZ = 640
 BATCH_SIZE = 16
@@ -24,6 +27,7 @@ BATCH_SIZE = 16
 OPTIMIZER = "AdamW"
 WEIGHT_DECAY = 0.0005
 WARMUP_EPOCHS = 3.0
+WARMUP_BIAS_LR = 0.001
 COS_LR = True
 
 # 資料增強設定
@@ -47,11 +51,13 @@ SAVE_PERIOD = 10
 
 # 輸出位置
 PROJECT_DIR = str(DATASET_DIR / "runs" / "bento_foodseg")
-RUN_NAME = "yolo11n_v3_optimized_640"
+RUN_NAME = "yolo11n_v4_optimized_640"
 
+# 訓練完成後進行最終測試
 RUN_TEST_VAL = True
 
 # ==========================================================
+
 
 def prepare_data_yaml(dataset_dir: Path) -> Path:
     """讀取原始 YAML，並重新設定資料集路徑。"""
@@ -111,6 +117,33 @@ def prepare_data_yaml(dataset_dir: Path) -> Path:
 
     if data.get("nc", len(names)) != len(names):
         raise ValueError("data.yaml 的 nc 與 names 數量不一致")
+
+    # 確認六種類別及 ID 順序正確
+    expected_names = [
+        "rice_staple",
+        "meat",
+        "vegetable",
+        "egg",
+        "soy_tofu",
+        "seafood",
+    ]
+
+    if isinstance(names, dict):
+        names_dict = {int(k): str(v) for k, v in names.items()}
+
+        if set(names_dict) != set(range(len(expected_names))):
+            raise ValueError("data.yaml 的類別 ID 設定錯誤")
+
+        actual_names = [
+            names_dict[i] for i in range(len(expected_names))
+        ]
+    else:
+        actual_names = list(names)
+
+    if actual_names != expected_names:
+        raise ValueError(
+            f"資料集類別或順序不一致：{actual_names}"
+        )
 
     # 輸出修正後的 YAML
     resolved_yaml = root_abs / "resolved_data.yaml"
@@ -181,22 +214,34 @@ def main():
 
     yaml_path = prepare_data_yaml(dataset_path)
 
+    # 確認官方預訓練權重存在
+    if not Path(MODEL_WEIGHTS).is_file():
+        raise FileNotFoundError(
+            f"找不到官方模型權重：{MODEL_WEIGHTS}"
+        )
+
     # ================= 選擇運算裝置 =================
 
     device = 0 if torch.cuda.is_available() else "cpu"
 
     print("\n" + "=" * 60)
-    print("YOLO11n 便當食物辨識模型－正式訓練")
+    print("YOLO11n 便當食物辨識模型－V4 正式訓練")
     print("=" * 60)
 
     print(f"資料集位置：{dataset_path}")
     print(f"設定檔位置：{yaml_path}")
     print(f"模型權重：{MODEL_WEIGHTS}")
-    print(f"訓練輪數：{EPOCHS}")
+    print(f"最大訓練輪數：{EPOCHS}")
+    print(f"Early Stopping：{PATIENCE}")
     print(f"圖片大小：{IMGSZ} x {IMGSZ}")
     print(f"Batch Size：{BATCH_SIZE}")
     print(f"Optimizer：{OPTIMIZER}")
     print(f"初始學習率：{LR0}")
+    print(f"最終學習率倍率：{LRF}")
+    print(f"目標最終學習率：{LR0 * LRF:.8f}")
+    print(f"Bias 暖身學習率：{WARMUP_BIAS_LR}")
+    print(f"Mosaic：{MOSAIC}")
+    print(f"Close Mosaic：{CLOSE_MOSAIC}")
     print(f"使用裝置：{device}")
 
     if torch.cuda.is_available():
@@ -238,6 +283,7 @@ def main():
         cos_lr=COS_LR,
         weight_decay=WEIGHT_DECAY,
         warmup_epochs=WARMUP_EPOCHS,
+        warmup_bias_lr=WARMUP_BIAS_LR,
 
         # 資料增強
         hsv_h=HSV_H,
@@ -285,7 +331,7 @@ def main():
     last_weights = save_dir / "weights" / "last.pt"
 
     print("\n" + "=" * 60)
-    print("模型訓練完成！")
+    print("V4 模型訓練完成！")
     print("=" * 60)
 
     print(f"訓練結果：{save_dir}")
@@ -343,7 +389,7 @@ def main():
         )
 
         print("\n" + "=" * 60)
-        print(f"最終模型評估結果：{split_to_eval}")
+        print(f"V4 最終模型評估結果：{split_to_eval}")
         print("=" * 60)
 
         print(f"Precision： {metrics.box.mp:.4f}")

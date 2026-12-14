@@ -1,4 +1,3 @@
-
 from pathlib import Path
 from ultralytics import YOLO
 import torch
@@ -7,8 +6,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 WEIGHTS_PATH = (
     BASE_DIR / "runs" / "bento_foodseg"
-    / "yolo11n_v3_optimized_640"
-    / "weights" / "v3_best.pt"
+    / "yolo11n_v4_optimized_640"
+    / "weights" / "best.pt"
 )
 
 DATA_YAML = BASE_DIR / "resolved_data.yaml"
