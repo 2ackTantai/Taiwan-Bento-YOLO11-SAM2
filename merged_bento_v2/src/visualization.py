@@ -1,3 +1,5 @@
+"""將 YOLO 和 SAM2 的結果印到終端機，並顯示整張便當圖與逐項分割對照圖。"""
+
 import cv2
 import numpy as np
 
@@ -9,106 +11,69 @@ from sam2_segment import (
 
 
 def fit_canvas(img, target_w, target_h, interp):
-    canvas = np.zeros(
-        (target_h, target_w, 3), dtype=np.uint8
-    )
-
+    """等比例縮放圖片，置中放到指定大小的黑色畫布上。"""
     h, w = img.shape[:2]
+    # 選較小的縮放倍率，讓寬和高都放得下，避免裁掉食物。
     scale = min(target_w / w, target_h / h)
+    width = max(1, round(w * scale))
+    height = max(1, round(h * scale))
 
-    nw = max(1, round(w * scale))
-    nh = max(1, round(h * scale))
-
-    resized = cv2.resize(
-        img, (nw, nh), interpolation=interp
-    )
-
-    x = (target_w - nw) // 2
-    y = (target_h - nh) // 2
-
-    canvas[y:y + nh, x:x + nw] = resized
-
+    # 將剩餘空間平分到兩側。NumPy 切片順序是先列 (y)、再欄 (x)。
+    x = (target_w - width) // 2
+    y = (target_h - height) // 2
+    canvas = np.zeros((target_h, target_w, 3), dtype=np.uint8)
+    canvas[y:y + height, x:x + width] = cv2.resize(img, (width, height), interpolation=interp)
     return canvas
 
 
-def build_roi_binary_montage(
-    items, max_cols=2, cell_w=360, cell_h=220
-):
-    cards = []
-    header_h = 28
-    half_w = cell_w // 2
-
+def build_roi_binary_montage(items, max_cols=2, cell_w=360, cell_h=220):
+    """每格左邊放彩色裁切圖 (ROI)，右邊放 SAM2 黑白遮罩。沒有可顯示的圖片時回傳 None。"""
+    # 無效偵測框可能產生空圖片。全黑但有尺寸的遮罩仍要顯示，方便檢查分割結果。
+    valid_items = []
     for item in items:
         roi = item.get("roi")
         binary = item.get("binary")
+        if roi is not None and roi.size and binary is not None and binary.size:
+            valid_items.append(item)
 
-        if roi is None or roi.size == 0:
-            continue
-
-        if binary is None or binary.size == 0:
-            continue
-
-        binary_bgr = cv2.cvtColor(
-            binary, cv2.COLOR_GRAY2BGR
-        )
-
-        left = fit_canvas(
-            roi, half_w, cell_h, cv2.INTER_AREA
-        )
-
-        right = fit_canvas(
-            binary_bgr,
-            cell_w - half_w,
-            cell_h,
-            cv2.INTER_NEAREST
-        )
-
-        card = np.zeros(
-            (cell_h + header_h, cell_w, 3),
-            dtype=np.uint8
-        )
-
-        card[header_h:] = np.hstack((left, right))
-
-        title = (
-            f"#{item['idx']} {item['label']} "
-            f"| {item['area_px']}px"
-        )
-
-        cv2.putText(
-            card, title, (8, 19),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.55, (0, 255, 255), 1,
-            cv2.LINE_AA
-        )
-
-        cards.append(card)
-
-    if not cards:
+    if not valid_items:
         return None
 
-    rows = []
+    # 一次建立整張拼圖。最後一列沒填滿的格子會自然保留黑底。
+    header_h = 34
+    card_h = header_h + cell_h
+    half_w = cell_w // 2
+    rows = (len(valid_items) + max_cols - 1) // max_cols
+    montage = np.zeros((rows * card_h, max_cols * cell_w, 3), dtype=np.uint8)
 
-    for i in range(0, len(cards), max_cols):
-        row = cards[i:i + max_cols]
+    for index, item in enumerate(valid_items):
+        # 商是列號，餘數是欄號。card 是拼圖的一部分，直接寫入就能更新整張圖。
+        row, col = divmod(index, max_cols)
+        y, x = row * card_h, col * cell_w
+        card = montage[y:y + card_h, x:x + cell_w]
 
-        while len(row) < max_cols:
-            row.append(np.zeros_like(cards[0]))
+        # 遮罩轉成三通道才能和彩色圖並排。最近鄰縮放可避免黑白邊界變成灰色。
+        binary_bgr = cv2.cvtColor(item["binary"], cv2.COLOR_GRAY2BGR)
+        card[header_h:, :half_w] = fit_canvas(item["roi"], half_w, cell_h, cv2.INTER_AREA)
+        card[header_h:, half_w:] = fit_canvas(
+            binary_bgr, cell_w - half_w, cell_h, cv2.INTER_NEAREST
+        )
 
-        rows.append(np.hstack(row))
+        title = f"#{item['idx']} {item['label']} | {item['area_px']}px"
+        cv2.putText(
+            card, title, (8, 23), cv2.FONT_HERSHEY_SIMPLEX,
+            0.65, (0, 255, 255), 2, cv2.LINE_AA,
+        )
 
-    return np.vstack(rows)
+    return montage
 
 
 def print_results(items, resolve_overlap=True):
+    """先列出每個偵測框的結果，再依食物類別統計面積。"""
     print("\n個別食物面積：")
-
     for item in items:
         score = item["sam_score"]
-        score_text = (
-            f"{score:.3f}" if score is not None
-            else "N/A"
-        )
+        score_text = f"{score:.3f}" if score is not None else "N/A"
 
         print(
             f"#{item['idx']} {item['label']} | "
@@ -123,11 +88,13 @@ def print_results(items, resolve_overlap=True):
 
     print("\n各類食物遮罩聯集面積：")
 
+    # 同類遮罩先合併再計數，重疊的部分只算一次。
     summary = summarize_areas(items)
 
     for label, area in summary.items():
         print(f"  {label}: {area:,} px²")
 
+    # 只有上游已扣除跨類別重疊時，才可直接加總各類面積。
     if resolve_overlap:
         print(f"\n食物總面積：{sum(summary.values()):,} px²")
     else:
@@ -135,24 +102,17 @@ def print_results(items, resolve_overlap=True):
 
 
 def show_results(image, items, show_montage=True):
+    """顯示整張偵測結果，並依設定決定是否開啟第二個對照視窗。"""
+    # 只縮放顯示用的圖片，面積仍以原圖的像素數計算。
     annotated = draw_detections_with_area(image, items)
-
-    cv2.imshow(
-        "YOLO11 + SAM2 Segmentation",
-        resize_for_display(annotated, 1280, 800)
-    )
+    cv2.imshow("YOLO11 + SAM2 Segmentation", resize_for_display(annotated))
 
     if show_montage and items:
         montage = build_roi_binary_montage(items)
-
         if montage is not None:
-            cv2.imshow(
-                "Cropped ROI | SAM2 Binary Mask",
-                resize_for_display(montage, 1280, 800)
-            )
+            cv2.imshow("Cropped ROI | SAM2 Binary Mask", resize_for_display(montage))
 
     print("\n按任意鍵關閉視窗...")
-
     cv2.waitKey(0)
     cv2.destroyAllWindows()
-    cv2.waitKey(1)
+    cv2.waitKey(1)  # 讓 OpenCV 處理關閉視窗的事件

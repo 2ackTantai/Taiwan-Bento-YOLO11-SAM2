@@ -1,0 +1,75 @@
+﻿id,egg-y0mo0/v1 CC BY 4.0 source,decision,train_file,crop_xyxy,boxes
+1,train/images/3217BA4F888A579F_jpg.rf.8fbc113354a8d034ef7cc6db044cc47a.jpg,incomplete egg labels,,,0
+2,train/images/8695271_png.rf.8d9c0e033ced67769ec09dfc7f229c60.jpg,demo img.png,,,0
+3,train/images/d6e36143604fc13ddae634a835ff463203f578a591e18ffdfea819a5c1545627_avif.rf.c3415e8a8192f67a266ad571db1939b4.jpg,crop,egg_rf1_d1abe96c4a12db6d2966057293401258882cbc1f684b4bf9784053ab443c2a85.png,"253,330,441,535",1
+4,train/images/images_jpg.rf.01d58d78fdba4304811d1062f2f4085d.jpg,duplicate of 17,,,0
+5,train/images/images_jpg.rf.01f3807f52428a7939615839eaa6532d.jpg,original,egg_rf1_920827ac612a7784697da85bbaabfb947c3b26cbd57fb34c97dca3d4d70e99a1.jpg,"0,0,275,183",3
+6,train/images/images_jpg.rf.04505165bd8c963ae381a9ed27716eb1.jpg,crop,egg_rf1_736f7b8df8397e8c4ac3617d23188482ab99550d7eb3183bf9f9513d6196528c.png,"338,66,539,253",1
+7,train/images/images_jpg.rf.06ddbaacfb752e26ba5b1cf92c770319.jpg,crop,egg_rf1_afd48e91b89862223c9693449412a5906b75a78e562ad57f45afbd704b787e9c.png,"110,120,353,309",1
+8,train/images/images_jpg.rf.078f4aae5b85bbeab1d69dc86c0c3924.jpg,crop,egg_rf1_164fc871d356f146ca27194cfee39e805bb0ff39186044355d44186494043bbe.png,"17,232,190,379",1
+9,train/images/images_jpg.rf.08c30f29a735170ffacf415a5bc1fa84.jpg,original,egg_rf1_e68cbe26d340fb688c53c0ca1676e9671868bc617c0b4588580eea3c45bf8942.jpg,"0,0,738,414",2
+10,train/images/images_jpg.rf.14244e8f906a7ebec0cf4012ab7472e6.jpg,original,egg_rf1_6b7ef007bdc09deecc017bf0d12b91f6a0b7bf6986e42935f90b24a44ea5843c.jpg,"0,0,576,432",2
+11,train/images/images_jpg.rf.143c0a76127c11d431847173980b6be0.jpg,original,egg_rf1_8dda03cfbe2a018b956542059530d1b42d9400458d021c44d406c6d4346f8e5b.jpg,"0,0,662,463",4
+12,train/images/images_jpg.rf.1706c91ac0e2a1a0ee7a42d556c90fc4.jpg,crop,egg_rf1_112b858acaad11a9c1a7f5e6a1a8d002c452cd09b3a4189a9927fb45186e5582.png,"0,126,187,360",1
+13,train/images/images_jpg.rf.1a9485eda53691b1862a44bc69b4dd6c.jpg,crop,egg_rf1_369e28b74d80a38f3408cc4d25d589b4a5fe762efc272ac49314e779c8200113.png,"199,227,443,411",1
+14,train/images/images_jpg.rf.1f4032d3599cfa0aeccc76e706a0e4a2.jpg,original,egg_rf1_3d60ff1a2549370c93174e487e1b158076f1627854d808fd4a1d6b91b117f32a.jpg,"0,0,576,432",3
+15,train/images/images_jpg.rf.26028a812cc075bab030d19c18f4055c.jpg,crop,egg_rf1_71fb03218507a2a0257e4e619a8239cff9c8b1d22ad6d6c1bcefd4e572978bc4.png,"0,320,145,482",1
+16,train/images/images_jpg.rf.296883af89c529d302fe9a58f59ad799.jpg,incomplete egg labels,,,0
+17,train/images/images_jpg.rf.312c2e59987fb355c7ae712bb0a637e1.jpg,original,egg_rf1_38efe751009cf38f791cb6bd2405244c34e7dbd74021ea5d8083fc5c70cac1af.jpg,"0,0,576,432",6
+18,train/images/images_jpg.rf.3526b5a8a68265001815d0867f9f9952.jpg,crop,egg_rf1_b7ae2958e4f383815fcae88435949f5f28a005bfd16bf3b65a7c42dce32b8919.png,"188,151,350,257",1
+19,train/images/images_jpg.rf.3cab14f646418871089e075c7be5c998.jpg,crop,egg_rf1_75518318eb000c9a57c92b2223255b915dab77b9359b70fddbce331382c84681.png,"0,0,215,190",1
+20,train/images/images_jpg.rf.4205d2c437890cd5a3d191435007abfc.jpg,original,egg_rf1_0a6864bf99e586296d5077ba9853e8b348daf0470348c483a73f4324997a295d.jpg,"0,0,540,360",1
+21,train/images/images_jpg.rf.42f95e27e69dc05dbb2b9a86f043e742.jpg,crop,egg_rf1_311fd84b657a140b16bbc1cc818726c084e60551abbd6503ea3e8e3b551b414b.png,"97,153,224,245",1
+22,train/images/images_jpg.rf.454969009b14b02a5acf634d5bd3b137.jpg,incomplete egg labels,,,0
+23,train/images/images_jpg.rf.457b56961209cefdd8df42b260a57a84.jpg,original,egg_rf1_e88ecd82a1b3d60f17dd47619fce08b8607af47f1a3b9be69a61a6ade1c3682b.jpg,"0,0,554,554",2
+24,train/images/images_jpg.rf.4bc38a07414fb48a0242f85ec99c2773.jpg,crop,egg_rf1_ddfac60de7981a5d8ac0bb5a1614ce1d53a2d386e083cfe98f072f83013f9669.png,"23,353,187,517",1
+24,train/images/images_jpg.rf.4bc38a07414fb48a0242f85ec99c2773.jpg,crop,egg_rf1_37f70baffb71cd8b79337df9e99a293cfa9ab5b8e151946d8db9ae3f40269c6f.png,"197,0,334,130",1
+25,train/images/images_jpg.rf.4c4f6429d2d09f2e985f8695eac64c54.jpg,original,egg_rf1_19115377ca7fd3acd16f82eafdde5e7c69a591e0523cb26ad8e23df575d1f0b7.jpg,"0,0,224,225",2
+26,train/images/images_jpg.rf.4ca6f5aa73c6f873dc4d66f2d9ba3e74.jpg,crop,egg_rf1_f8fbe670fa0b6af81b81be636262eb180a145082466604af31c5859d575585cb.png,"310,109,473,292",1
+27,train/images/images_jpg.rf.4e28bb65038f95d595be4df5481db36e.jpg,original,egg_rf1_e08927704888e1f29bb1d30ecda3a03bb20edd16f5d8573fdece9522db709422.jpg,"0,0,225,225",2
+28,train/images/images_jpg.rf.50dc58f60c6d19c1971786755288cec4.jpg,crop,egg_rf1_aee9f3ead874d1b68304a3e6297d4d7883ef3323c999b45cc7abaac2a55349cc.png,"3,117,183,346",1
+29,train/images/images_jpg.rf.545668aea7b3dfbef2998489d5e25f60.jpg,crop,egg_rf1_86209f582fd258c038ece88144985df122b9356762d85d0161bf964786c47156.png,"179,392,294,516",1
+30,train/images/images_jpg.rf.54779afa0a2e821d67676fb0fdb2e56c.jpg,original,egg_rf1_5be52e3042a706ec773dd73e04d30e77a49485179bc21dcbc6a669751bfb0a47.jpg,"0,0,320,320",2
+31,train/images/images_jpg.rf.570e9ade20afaafb13f013df7297e1fb.jpg,original,egg_rf1_2258bde9720c9f5b31b6c6f39a36251264128ad5b43fa28c9d8fbf1fa4491193.jpg,"0,0,375,375",2
+32,train/images/images_jpg.rf.5a05c6fcf687d8add64755552d2ea0d8.jpg,crop,egg_rf1_690a490678e46b84747a269fa83bf910333c064508a8ed0804719aef1d32a91e.png,"120,194,365,403",1
+33,train/images/images_jpg.rf.5d822727a1b5eb7effdf462d1be09a85.jpg,original,egg_rf1_85a3badd7455d70a1ee70151c0a3e1004071241df77f135ddbddb01ce5c27c01.jpg,"0,0,200,200",4
+34,train/images/images_jpg.rf.5fba61c33e0878f66562efb83bbbc8f5.jpg,incomplete egg labels,,,0
+35,train/images/images_jpg.rf.66c7c43a791dd6236b0d6f4726c3c7ab.jpg,original,egg_rf1_52356300fb3f0843f3ef3abb051b78fe0f1fa3b04ed60211d4d5c9a5148b8967.jpg,"0,0,259,194",2
+36,train/images/images_jpg.rf.6703e0f36e2263c2851d548871574d4e.jpg,original,egg_rf1_7c378a9a3a8579fada387201ed2f8efba75ce61d440f370e9af0ab15f46d47a5.jpg,"0,0,282,179",2
+37,train/images/images_jpg.rf.693f6a9c43b4a293461ddf7c9689dfd5.jpg,crop,egg_rf1_1394d0cee0af089891494c8298bd11edcddcbd24f8acd6b38b70ef339e3f4f59.png,"108,184,378,372",4
+38,train/images/images_jpg.rf.6bb65ee16ccfc947a76dbd4fb4767045.jpg,crop,egg_rf1_66489fa8596f6ccb3958e983a965bf8070dbcba7b0e38c5e0cc810dd3d966955.png,"69,167,201,313",1
+39,train/images/images_jpg.rf.6cf11cbcd4fde14c7f01319cd1526356.jpg,crop,egg_rf1_64152ddf11852510191f4a213af2681bbbfe2be46737c6102ddcb882e3a513ca.png,"229,127,376,237",1
+40,train/images/images_jpg.rf.7055ccd8c4bb0bfdf36beed84314ce3c.jpg,crop,egg_rf1_d5c55db69eb82bf1b34e8e00813ecab9dfd506fd507a141962dd24a2a4e0c5b0.png,"135,241,266,331",1
+41,train/images/images_jpg.rf.71edb46c97b404c451338de1c715fe4e.jpg,incomplete egg labels,,,0
+42,train/images/images_jpg.rf.72bedf18b6c13d3305a9f37bfa906c01.jpg,crop,egg_rf1_40cb1ae06ce1ca1a3811037426183b5852289c58910da8d017a9e43443582b31.png,"271,127,474,417",1
+43,train/images/images_jpg.rf.749ac0e62facd44b466be0f8fe46a699.jpg,original,egg_rf1_5852d2f0a7e35188987c33c07de24b6e125f8313f5dcdcbd1afe93b9d488246b.jpg,"0,0,738,414",2
+44,train/images/images_jpg.rf.7745410702c9ba077cd812ab612fb314.jpg,crop,egg_rf1_81e2a6c6f01b186cadc380153dae818ef0ae88f591c5c5189dd1da9d8b7b2516.png,"19,309,131,425",1
+45,train/images/images_jpg.rf.77d4ff41a5abc6d1a818e1ae65e24e6f.jpg,original,egg_rf1_ad544146eac5a18d876990eff06b849b466c73912b5c69ad377c1c4266eee6fd.jpg,"0,0,251,201",1
+46,train/images/images_jpg.rf.79cade37234a738d0a292652230109f9.jpg,crop,egg_rf1_1d6d57c0e378663c6e88e67a530f33a31b2aa5a1ef3f6c75f83463ca5b5942aa.png,"290,192,480,395",1
+47,train/images/images_jpg.rf.7a63830ce0f9885e8fd145e0c31b42de.jpg,crop,egg_rf1_e31817844e12f3adee33b028f17ca552a9e21116c05c030ba67af85ba0e93233.png,"36,15,141,95",1
+48,train/images/images_jpg.rf.7aac2f97746f9f7aa888057b8130f868.jpg,original,egg_rf1_8b19ac23a1e4c3acf50c7a555c8bb64b8a411b0ac7dee2575b4ded60fc821449.jpg,"0,0,515,388",1
+49,train/images/images_jpg.rf.81c8c2bf42cccd1cd3c67a6fd6ea65b6.jpg,demo test4.jpg,,,0
+50,train/images/images_jpg.rf.874b592426db7c13af90a6de1f82febc.jpg,crop,egg_rf1_87aa8253bc4059e79045c5d87b45bc47a336b0a76dcc607ca8df596dc065c630.png,"0,110,215,387",1
+51,train/images/images_jpg.rf.8942e4469e5545ac1f54f4c35a175afc.jpg,crop,egg_rf1_834990d642e73cb99107f5b2882e9df3fffa42fc6af6b3fab8a62b975427fd10.png,"44,31,144,132",1
+52,train/images/images_jpg.rf.8e4815a2c209ebea43a0df9e729627eb.jpg,crop,egg_rf1_98f1587dee8c05e0293b2ee18c808ddd3178f705250f0b459868277c5d66c7fe.png,"88,239,183,345",1
+53,train/images/images_jpg.rf.9433c8b546e993f1ef10eb9f990b8220.jpg,original,egg_rf1_a6345d6b166ccbb9fbe72e8f44bded07fccb2564ce9ea59c7b1615b50afa68ea.jpg,"0,0,516,387",4
+54,train/images/images_jpg.rf.943981c09c9bc132d5fb374dbe87cc86.jpg,crop,egg_rf1_bc569a4ef5f193414549b4b8f36da14f21eb9c1846ecda513910c112056aea7b.png,"77,187,260,330",1
+55,train/images/images_jpg.rf.955dd090e09dc6b5ed7a4bad518f7beb.jpg,crop,egg_rf1_57f8ae2b81c2cf37f445ad40fbfc8dd2831c72d2f279fafefd6abb7ef8f85480.png,"42,92,195,213",1
+56,train/images/images_jpg.rf.9903eeeabee90668a463f8d5eea12bdf.jpg,original,egg_rf1_d0d1b79ee76ffa393f3de4709c5234fa04896aa9d37bf50ad6fee5954789e816.jpg,"0,0,225,225",1
+57,train/images/images_jpg.rf.99bfa151c3f0cda565f04fa5b60af3e0.jpg,incomplete egg labels,,,0
+58,train/images/images_jpg.rf.9ebff89ca1c271c81235371b186785f3.jpg,original,egg_rf1_5ae5d392e54940740eb2302934a06855bc7e2ec25e305bf658716713207eee06.jpg,"0,0,576,450",2
+59,train/images/images_jpg.rf.aa1d3874a01c8d2f64af550cf0aa9a4a.jpg,incomplete egg labels,,,0
+60,train/images/images_jpg.rf.b36cc85275e292cda536240efb71e8de.jpg,crop,egg_rf1_24dc140fd06a7d06b8141f9a586ecf819f50433b17546a45847658a96c0e6694.png,"247,212,387,384",1
+61,train/images/images_jpg.rf.b5f5b85909c501cbf49c0cdc1d9b4b07.jpg,demo test5.png,,,0
+62,train/images/images_jpg.rf.bbe0079f9bba0220876b926fff032bb2.jpg,crop,egg_rf1_f8f3f94722f3e9b931d566d5a7ee434eb55af7728ca778f109daa222be012db6.png,"223,0,339,119",1
+62,train/images/images_jpg.rf.bbe0079f9bba0220876b926fff032bb2.jpg,crop,egg_rf1_a445bbf76d32ee9026795f0907034c3eae56a28e90d1080c89e60f5986713149.png,"346,35,451,177",1
+63,train/images/images_jpg.rf.c84fcd96f654ba10aaa8efa67f47e231.jpg,original,egg_rf1_c0681c711d6a74225807be4c5277ba80c44098404dd91a57d75692df11163374.jpg,"0,0,540,360",2
+64,train/images/images_jpg.rf.cb5bbc7fc4ae4974efb7071b53a18a5d.jpg,crop,egg_rf1_60a2a599f7e24cd1c889938e9fe514dfdcf1bd1924bbede4d580a431dab0313b.png,"89,46,241,220",1
+65,train/images/images_jpg.rf.cfc0c2d7d8866ba8d4638987f45250b1.jpg,crop,egg_rf1_876b2ec40118bc30338b69ea82120aefc7c39b9dda56154e84a529876933c993.png,"6,162,154,244",1
+66,train/images/images_jpg.rf.d3d96defbac7cd70a91645bb7520cb10.jpg,original,egg_rf1_059dc2acf6b8298ea780609d8e3c673ff10b0b10ec02e10df97e41cba1057bd4.jpg,"0,0,447,447",3
+67,train/images/images_jpg.rf.d90a658ccc93e7a3657991ad8b5eeddf.jpg,original,egg_rf1_99c0a54be45ad9af0b86b6ac7ef29586bace91ddca331e0800c1828f307979bf.jpg,"0,0,447,447",3
+68,train/images/images_jpg.rf.d92e7930740a4361101e62d439092c8a.jpg,crop,egg_rf1_ea4605b689f2d19370afe5c3599c60541008e7863910d45a79a646c63cacdf65.png,"118,44,487,410",5
+69,train/images/images_jpg.rf.e68ff29f9f04d9588279c28c85c37efb.jpg,crop,egg_rf1_db8f86a2da61011df9b6d2a9d26a240dada7ab8e1ecc97575a756697a19f5881.png,"354,76,516,254",1
+70,train/images/images_jpg.rf.f10724c8a8d8842e2a54ab76f747a5ed.jpg,crop,egg_rf1_cf7ed783c4bcdaea5f830d67ac1327fd0f01aa78fdf4f099356ed8d170c4d07c.png,"441,216,602,415",1
+71,train/images/images_jpg.rf.f3f4bb48f4940d5b6048461cd32ec02a.jpg,incomplete egg labels,,,0
+72,train/images/images_jpg.rf.fd1377d6a771332a7334577ff7cfb5ee.jpg,crop,egg_rf1_f4d293259c81efd1b1a435c7a344086217a9e7d14e446af8ed47dc132f2682fe.png,"0,35,85,100",1

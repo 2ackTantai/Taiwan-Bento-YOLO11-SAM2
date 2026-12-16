@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 WEIGHTS_PATH = (
     BASE_DIR / "runs" / "bento_foodseg"
-    / "yolo11n_v4_optimized_640"
+    / "yolo11n_v4_egg_enhanced_640-2"
     / "weights" / "best.pt"
 )
 
