@@ -6,7 +6,7 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 WEIGHTS_PATH = (
     BASE_DIR / "runs" / "bento_foodseg"
-    / "yolo11n_v4_egg_enhanced_640-2"
+    / "yolo11n_v7_four_classes_from_v3_640"
     / "weights" / "best.pt"
 )
 
@@ -16,6 +16,8 @@ DATA_YAML = BASE_DIR / "resolved_data.yaml"
 def main():
     device = 0 if torch.cuda.is_available() else "cpu"
 
+    if not WEIGHTS_PATH.is_file():
+        raise FileNotFoundError(f"請先訓練四類模型或指定四類權重：{WEIGHTS_PATH}")
     model = YOLO(str(WEIGHTS_PATH))
 
     metrics = model.val(
@@ -27,7 +29,7 @@ def main():
         workers=0,
         plots=True,
         project=str(BASE_DIR / "runs" / "evaluation"),
-        name="v3_test",
+        name="v7_test",
         exist_ok=False,
     )
 

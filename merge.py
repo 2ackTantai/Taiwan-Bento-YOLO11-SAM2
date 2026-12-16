@@ -13,8 +13,6 @@ TARGET_CLASSES = [
     "meat",
     "vegetable",
     "egg",
-    "soy_tofu",
-    "seafood",
 ]
 
 target_to_id = {
@@ -28,14 +26,14 @@ MAPPINGS = {
         "Egg Category": "egg",
         "Fried Food": "meat",
         "Rice": "rice_staple",
-        "Soy products": "soy_tofu",
+        "Soy products": None,
         "Starchy Foods Noodles": "rice_staple",
-        "Tofu products": "soy_tofu",
+        "Tofu products": None,
         "eggplant": "vegetable",
-        "fried_stinky_tofu": "soy_tofu",
+        "fried_stinky_tofu": None,
         "meat": "meat",
         "mushrooms": "vegetable",
-        "seafood": "seafood",
+        "seafood": "meat",
         "sweet_sour_chicken": "meat",
         "vegetable category": "vegetable",
     },
@@ -45,8 +43,8 @@ MAPPINGS = {
         "meat": "meat",
         "vegetable": "vegetable",
         "egg": "egg",
-        "soy_tofu": "soy_tofu",
-        "seafood": "seafood",
+        "soy_tofu": None,
+        "seafood": "meat",
     },
 }
 
@@ -224,6 +222,9 @@ def merge():
         for old_id, raw_name in src_id_to_name.items():
 
             target_cls = name_map.get(raw_name)
+            # 明確設為 None 的豆製品不匯入，未知類別仍須報錯。
+            if raw_name in name_map and target_cls is None:
+                continue
 
             if target_cls in target_to_id:
                 new_id = target_to_id[target_cls]

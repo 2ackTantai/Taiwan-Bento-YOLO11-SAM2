@@ -47,8 +47,14 @@ def detect_foods(img_path: Path, weights_path: Path = WEIGHTS_PATH) -> list[dict
     detections = []
     for box in boxes:
         class_id = int(box.cls[0].item())
+        # 舊版六類模型仍會輸出豆製品和海鮮，先轉成目前的四類再交給 SAM2。
+        label = model.names.get(class_id, str(class_id))
+        if label == "soy_tofu":
+            continue
+        if label == "seafood":
+            label = "meat"
         detections.append({
-            "label": model.names.get(class_id, str(class_id)),
+            "label": label,
             "conf": box.conf[0].item(),  # 將單一數值從張量取出
             "bbox": box.xyxy[0].tolist(),  # 原圖像素座標 [左上 x, 左上 y, 右下 x, 右下 y]
         })

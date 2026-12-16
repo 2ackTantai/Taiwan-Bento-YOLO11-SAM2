@@ -4,11 +4,11 @@ from ultralytics import YOLO
 import torch
 
 
-# ================= 設定區（V6 滷蛋資料強化） =================
+# ================= 設定區（V7 四類食物） =================
 
 DATASET_DIR = Path(__file__).resolve().parent.parent
 
-# 沿用 V5 的起始權重（V3）與訓練參數，使用已加入滷蛋圖片的訓練集。
+# 以 V3 權重初始化，依照資料集重新建立四類偵測頭。
 # resume=False 表示重新開始計算輪數，不接續 V3 的優化器狀態。
 MODEL_WEIGHTS = str(
     DATASET_DIR / "weights" / "best.pt"
@@ -51,19 +51,17 @@ SAVE_PERIOD = 10
 
 # 輸出位置
 PROJECT_DIR = str(DATASET_DIR / "runs" / "bento_foodseg")
-RUN_NAME = "yolo11n_v6_braised_egg_from_v3_640"
+RUN_NAME = "yolo11n_v7_four_classes_from_v3_640"
 
 # 訓練完成後進行最終測試
 RUN_TEST_VAL = True
 
-# 六種類別設定
+# 四種類別設定，meat 包含海鮮。
 EXPECTED_NAMES = [
     "rice_staple",
     "meat",
     "vegetable",
     "egg",
-    "soy_tofu",
-    "seafood",
 ]
 
 # ==========================================================
@@ -128,7 +126,7 @@ def prepare_data_yaml(dataset_dir: Path) -> Path:
     if data.get("nc", len(names)) != len(names):
         raise ValueError("data.yaml 的 nc 與 names 數量不一致")
 
-    # 確認六種類別及 ID 順序正確
+    # 確認類別及 ID 順序正確
     if isinstance(names, dict):
 
         names_dict = {
@@ -279,7 +277,7 @@ def check_training_dataset(dataset_dir: Path) -> None:
     total_objects = sum(class_counts.values())
 
     print("\n" + "=" * 75)
-    print("V6 訓練資料集檢查")
+    print("V7 訓練資料集檢查")
     print("=" * 75)
 
     print(f"訓練圖片總數：{len(images)}")
@@ -426,7 +424,7 @@ def main():
     device = 0 if torch.cuda.is_available() else "cpu"
 
     print("\n" + "=" * 60)
-    print("YOLO11n 便當食物辨識模型－V6 滷蛋資料強化（繼承 V3）")
+    print("YOLO11n 便當食物辨識模型－V7 四類食物（繼承 V3）")
     print("=" * 60)
 
     print(f"資料集位置：{dataset_path}")
@@ -532,7 +530,7 @@ def main():
     last_weights = save_dir / "weights" / "last.pt"
 
     print("\n" + "=" * 60)
-    print("V6 微調完成！")
+    print("V7 微調完成！")
     print("=" * 60)
 
     print(f"訓練結果：{save_dir}")
@@ -590,7 +588,7 @@ def main():
         )
 
         print("\n" + "=" * 60)
-        print(f"V6 最終模型評估結果：{split_to_eval}")
+        print(f"V7 最終模型評估結果：{split_to_eval}")
         print("=" * 60)
 
         print(f"Precision： {metrics.box.mp:.4f}")

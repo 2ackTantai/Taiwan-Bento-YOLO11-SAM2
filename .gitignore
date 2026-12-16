@@ -46,6 +46,7 @@ runs/
 !/merged_bento_v2/weights/best.pt
 !/merged_bento_v2/weights/sam2.1_t.pt
 !/merged_bento_v2/weights/yolo11n.pt
+!/merged_bento_v2/weights/v4.pt
 
 # ================= Local Settings =================
 resolved_data.yaml
