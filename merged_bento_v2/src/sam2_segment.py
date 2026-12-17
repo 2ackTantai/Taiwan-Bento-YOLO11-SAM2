@@ -50,65 +50,67 @@ class SAM2Segmenter:
         if not detections:
             return []
 
-        items = []
-        self.predictor.reset_image()
-        try:
-            # 1. 整張圖只提取一次特徵，所有食物框共用。
-            self.predictor.set_image(image)
-            for idx, det in enumerate(detections, start=1):
-                # 2. 逐框分割。保留 YOLO 的 label、conf、bbox，方便對照原始結果。
-                coords = clip_bbox(det["bbox"], image.shape)
-                mask, score, status = self._segment_box(coords, image.shape[:2])
-                items.append({
-                    **det,
-                    "idx": idx,
-                    "coords": coords,
-                    "sam_score": score,
-                    "status": status,
-                    "raw_mask": mask,
-                    "raw_area_px": cv2.countNonZero(mask),
-                })
-        finally:
-            # 即使推論出錯，也要清除本張圖的特徵，以免影響下一張。
-            self.predictor.reset_image()
+        items = [
+            dict(det, idx=i, coords=clip_bbox(det["bbox"], image.shape))
+            for i, det in enumerate(detections, 1)
+        ]
+        valid = []
+        for item in items:
+            x1, y1, x2, y2 = item["coords"]
+            if x2 > x1 and y2 > y1:
+                valid.append(item)
+            else:
+                self._store_mask(item, image.shape[:2], status="invalid_bbox")
 
-        # 3. 等所有框都分割完，才有足夠資訊決定重疊像素歸誰。
+        if valid:
+            try:
+                self.predictor.set_image(image)
+                # 限制每批框數，避免大量全尺寸遮罩同時占用記憶體。
+                for start in range(0, len(valid), 16):
+                    self._segment_batch(valid[start:start + 16], image.shape[:2])
+            finally:
+                self.predictor.reset_image()
         return finalize_masks(image, items, resolve_overlap)
 
-    def _segment_box(self, coords, shape):
-        """分割一個框，回傳與原圖同大小的黑白遮罩、SAM 分數和狀態。"""
-        x1, y1, x2, y2 = coords
+    def _segment_batch(self, items, shape):
+        result = self.predictor(bboxes=[list(item["coords"]) for item in items])[0]
+        masks = result.masks
+        # SAM2 可能濾掉低分遮罩。數量不符時逐框確認，避免錯配。
+        if masks is None or len(masks) != len(items):
+            if len(items) > 1:
+                for item in items:
+                    self._segment_batch([item], shape)
+                return
+            if masks is None or not len(masks):
+                self._store_mask(items[0], shape)
+                return
+
+        scores = result.boxes.conf.detach().cpu().tolist() if result.boxes is not None else []
+        candidates = masks.data.detach().cpu().numpy()
+        if candidates.shape[1:] != shape:
+            raise RuntimeError(f"SAM mask shape {candidates.shape[1:]} != original {shape}")
+        if len(scores) != len(candidates):
+            scores = [None] * len(candidates)
+        for i, item in enumerate(items):
+            if len(items) == 1 and scores[0] is not None:
+                i = int(np.argmax(scores))
+            self._store_mask(item, shape, candidates[i], scores[i])
+
+    @staticmethod
+    def _store_mask(item, shape, candidate=None, score=None, status="no_mask"):
         mask = np.zeros(shape, dtype=np.uint8)
-        if x2 <= x1 or y2 <= y1:
-            return mask, None, "invalid_bbox"
-
-        result = self.predictor(bboxes=[list(coords)])[0]
-        if result.masks is None or len(result.masks.data) == 0:
-            return mask, None, "no_mask"
-
-        # 有多張候選遮罩時選最高分。分數無法一一對應時沿用第一張。
-        candidates = result.masks.data.detach().cpu().numpy()
-        index, score = 0, None
-        if result.boxes is not None:
-            scores = result.boxes.conf.detach().cpu().numpy()
-            if len(scores) == len(candidates):
-                index = int(np.argmax(scores))
-                score = float(scores[index])
-
-        candidate = candidates[index]
-        if candidate.shape != shape:
-            raise RuntimeError(
-                f"SAM mask shape {candidate.shape} != original {shape}; check Ultralytics version."
-            )
-
-        # NumPy 先取列(y)再取欄(x)。只填框內的食物像素，避免延伸到隔壁菜格。
-        # 白色 255 代表食物，黑色 0 代表背景。
-        region = candidate[y1:y2, x1:x2]
-        mask[y1:y2, x1:x2] = (region > 0.5).astype(np.uint8) * 255
-        if cv2.countNonZero(mask) < MIN_AREA:
-            mask.fill(0)
-            return mask, score, "too_small"
-        return mask, score, "ok"
+        area = 0
+        if candidate is not None:
+            x1, y1, x2, y2 = item["coords"]
+            region = mask[y1:y2, x1:x2]
+            region[:] = (candidate[y1:y2, x1:x2] > 0.5) * np.uint8(255)
+            area = cv2.countNonZero(region)
+            status = "ok"
+            if area < MIN_AREA:
+                region.fill(0)
+                area = 0
+                status = "too_small"
+        item.update(raw_mask=mask, raw_area_px=area, sam_score=score, status=status)
 
 
 def _overlap_priority(item):
@@ -120,16 +122,20 @@ def _overlap_priority(item):
 
 def finalize_masks(image, items, resolve_overlap=True):
     """分配重疊像素，計算面積，並裁出每個框的彩色圖與黑白遮罩。"""
-    claimed = np.zeros(image.shape[:2], dtype=np.uint8)
-    for item in sorted(items, key=_overlap_priority):
-        mask = item["raw_mask"].copy()
-        if resolve_overlap:
-            # 已分給其他食物的像素不能重複計算。保留 raw_mask 供前後比較。
-            mask[claimed > 0] = 0
-            claimed |= mask
-
+    if resolve_overlap:
+        claimed = np.zeros(image.shape[:2], dtype=np.uint8)
+    for item in sorted(items, key=_overlap_priority) if resolve_overlap else items:
         x1, y1, x2, y2 = item["coords"]
-        area = cv2.countNonZero(mask)
+        mask = item["raw_mask"]
+        binary = mask[y1:y2, x1:x2]
+        area = item["raw_area_px"]
+        if resolve_overlap and area:
+            taken = claimed[y1:y2, x1:x2]
+            mask = np.zeros_like(mask)
+            binary = mask[y1:y2, x1:x2]
+            cv2.subtract(item["raw_mask"][y1:y2, x1:x2], taken, dst=binary)
+            taken |= binary
+            area = cv2.countNonZero(binary)
         box_area = max(0, x2 - x1) * max(0, y2 - y1)
         item.update(
             mask=mask,
@@ -137,14 +143,14 @@ def finalize_masks(image, items, resolve_overlap=True):
             box_area_px=box_area,
             ratio=100 * area / box_area if box_area else 0.0,  # 食物占該框的百分比
             overlap_removed_px=item["raw_area_px"] - area,
-            roi=image[y1:y2, x1:x2].copy(),
-            binary=mask[y1:y2, x1:x2].copy(),
+            roi=image[y1:y2, x1:x2],
+            binary=binary,
         )
         if item["status"] == "ok" and area == 0:
             item["status"] = "fully_overlapped"
 
     # 分配優先順序只影響像素歸屬，輸出仍依原始編號排列。
-    return sorted(items, key=lambda item: item["idx"])
+    return items
 
 
 def summarize_areas(items):
@@ -192,16 +198,17 @@ def draw_detections_with_area(image, items):
     labels = []
     for item in items:
         color = COLORS.get(item["label"], (220, 100, 220))
-        mask = item["mask"]
-        # 食物範圍保留 60% 原圖顏色，混入 40% 類別顏色。
-        foreground = mask > 0
-        canvas[foreground] = (0.6 * canvas[foreground] + 0.4 * np.array(color)).astype(np.uint8)
-        contours, _ = cv2.findContours(mask.copy(), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
-        cv2.drawContours(canvas, contours, -1, color, thickness)
-
         x1, y1, x2, y2 = item["coords"]
         if x2 <= x1 or y2 <= y1:
             continue
+        # 只在框內混色與找輪廓，再換回原圖座標。
+        roi = canvas[y1:y2, x1:x2]
+        mask = item["binary"]
+        foreground = mask > 0
+        roi[foreground] = (0.6 * roi[foreground] + 0.4 * np.array(color)).astype(np.uint8)
+        contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE,
+                                       offset=(x1, y1))
+        cv2.drawContours(canvas, contours, -1, color, thickness)
         # 畫框包含終點，所以右下角要減 1，與切片範圍一致。
         cv2.rectangle(canvas, (x1, y1), (x2 - 1, y2 - 1), color, thickness)
         text = f"#{item['idx']} {item['label']} {item['conf']:.2f} | {item['area_px']}px"

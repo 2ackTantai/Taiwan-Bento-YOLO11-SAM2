@@ -9,7 +9,9 @@ from ultralytics import YOLO
 # 從 src 往上一層找到專案目錄，讓路徑不受執行位置影響。
 PROJECT_DIR = Path(__file__).resolve().parent.parent
 WEIGHTS_PATH = (
-    PROJECT_DIR / "weights" / "v4.pt"
+    PROJECT_DIR / "runs" / "bento_foodseg"
+    / "yolo11n_v7_four_classes_from_v3_640"
+    / "weights" / "best.pt"
 )
 DEFAULT_TEST_IMAGE = PROJECT_DIR / "img" / "img.png"
 
@@ -18,45 +20,49 @@ IOU_THRESHOLD = 0.45   # 同類框的重疊比例超過此值時，優先保留�
 IMGSZ = 640            # 模型推論時的目標影像尺寸（像素）
 
 
-def detect_foods(img_path: Path, weights_path: Path = WEIGHTS_PATH) -> list[dict]:
-    """每個食物回傳一筆資料，包含 label（名稱）、conf（信心度）和 bbox（框座標）。"""
-    # 1. 先檢查檔案，避免載入模型後才發現路徑有誤。
-    if not weights_path.exists():
-        raise FileNotFoundError(f"找不到權重檔：{weights_path}")
-    if not img_path.is_file():
-        raise FileNotFoundError(f"找不到指定的圖片檔案：{img_path}")
+# 匯入模組時載入一次，後續偵測共用同一個模型。
+if not WEIGHTS_PATH.is_file():
+    raise FileNotFoundError(f"找不到權重檔：{WEIGHTS_PATH}")
+model = YOLO(str(WEIGHTS_PATH))
+DEVICE = 0 if torch.cuda.is_available() else 'cpu'
 
-    # 2. 載入訓練好的模型。有 CUDA 時使用第一張顯示卡，否則使用 CPU。
-    model = YOLO(str(weights_path))
+
+def detect_foods(image) -> list[dict]:
+    """每個食物回傳一筆資料，包含 label（名稱）、conf（信心度）和 bbox（框座標）。"""
+    if image is None:
+        raise ValueError("未提供有效圖片")
+    if isinstance(image, (str, Path)) and not Path(image).is_file():
+        raise FileNotFoundError(f"找不到指定的圖片檔案：{image}")
+
     results = model.predict(
-        source=str(img_path),
+        source=image,
         conf=CONF_THRESHOLD,
         iou=IOU_THRESHOLD,
         imgsz=IMGSZ,
-        device=0 if torch.cuda.is_available() else "cpu",
+        device=DEVICE,
         save=False,
         verbose=False,
     )
 
-    # 3. YOLO 每張圖回傳一份結果。這裡只傳入一張，所以取第 0 筆。
+    # YOLO 每張圖回傳一份結果。這裡只傳入一張，所以取第 0 筆。
     boxes = results[0].boxes
     if boxes is None:
         return []
 
-    # 4. 每個框代表一個偵測目標。沒有框時，迴圈會跳過並回傳空清單。
+    # 每個框代表一個偵測目標。沒有框時，迴圈會跳過並回傳空清單。
     detections = []
-    for box in boxes:
-        class_id = int(box.cls[0].item())
-        # 舊版六類模型仍會輸出豆製品和海鮮，先轉成目前的四類再交給 SAM2。
-        label = model.names.get(class_id, str(class_id))
+    # 整批取回座標、信心度與類別，避免逐框同步 GPU。
+    for x1, y1, x2, y2, conf, cls in boxes.data.cpu().tolist():
+        class_id = int(cls)
+        label = results[0].names.get(class_id, str(class_id))
         if label == "soy_tofu":
             continue
         if label == "seafood":
             label = "meat"
         detections.append({
             "label": label,
-            "conf": box.conf[0].item(),  # 將單一數值從張量取出
-            "bbox": box.xyxy[0].tolist(),  # 原圖像素座標 [左上 x, 左上 y, 右下 x, 右下 y]
+            "conf": conf,
+            "bbox": [x1, y1, x2, y2],
         })
 
     return detections
@@ -68,7 +74,7 @@ def _standalone_run():
     if image is None:
         raise ValueError(f"無法讀取圖片內容：{DEFAULT_TEST_IMAGE}")
 
-    detections = detect_foods(DEFAULT_TEST_IMAGE)
+    detections = detect_foods(image)
     print(f"[YOLO 單獨測試] 圖片：{DEFAULT_TEST_IMAGE.name}，共找到 {len(detections)} 個目標")
 
     green = (0, 220, 0)  # OpenCV 的顏色順序是藍、綠、紅（BGR）

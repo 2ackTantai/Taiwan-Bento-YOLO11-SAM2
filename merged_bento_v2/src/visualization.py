@@ -22,7 +22,8 @@ def fit_canvas(img, target_w, target_h, interp):
     x = (target_w - width) // 2
     y = (target_h - height) // 2
     canvas = np.zeros((target_h, target_w, 3), dtype=np.uint8)
-    canvas[y:y + height, x:x + width] = cv2.resize(img, (width, height), interpolation=interp)
+    resized = cv2.resize(img, (width, height), interpolation=interp)
+    canvas[y:y + height, x:x + width] = resized[..., None] if resized.ndim == 2 else resized
     return canvas
 
 
@@ -52,11 +53,9 @@ def build_roi_binary_montage(items, max_cols=2, cell_w=360, cell_h=220):
         y, x = row * card_h, col * cell_w
         card = montage[y:y + card_h, x:x + cell_w]
 
-        # 遮罩轉成三通道才能和彩色圖並排。最近鄰縮放可避免黑白邊界變成灰色。
-        binary_bgr = cv2.cvtColor(item["binary"], cv2.COLOR_GRAY2BGR)
         card[header_h:, :half_w] = fit_canvas(item["roi"], half_w, cell_h, cv2.INTER_AREA)
         card[header_h:, half_w:] = fit_canvas(
-            binary_bgr, cell_w - half_w, cell_h, cv2.INTER_NEAREST
+            item["binary"], cell_w - half_w, cell_h, cv2.INTER_NEAREST
         )
 
         title = f"#{item['idx']} {item['label']} | {item['area_px']}px"
@@ -88,8 +87,14 @@ def print_results(items, resolve_overlap=True):
 
     print("\n各類食物遮罩聯集面積：")
 
-    # 同類遮罩先合併再計數，重疊的部分只算一次。
-    summary = summarize_areas(items)
+    if resolve_overlap:
+        # 已分配過的像素互斥，直接累加面積即可。
+        summary = {}
+        for item in items:
+            label = item["label"]
+            summary[label] = summary.get(label, 0) + item["area_px"]
+    else:
+        summary = summarize_areas(items)
 
     for label, area in summary.items():
         print(f"  {label}: {area:,} px²")
