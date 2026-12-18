@@ -1,4 +1,3 @@
-from pathlib import Path
 from collections import Counter
 import hashlib
 import shutil
@@ -7,10 +6,15 @@ import yaml
 
 # ================= 設定區 =================
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+if not __package__:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-SOURCE_DIR = BASE_DIR.parent / "egg_dataset"
-OUTPUT_DIR = BASE_DIR.parent / "egg_dataset_filtered"
+from src.config import DATASET_DIR, PROJECT_ROOT
+
+SOURCE_DIR = PROJECT_ROOT / "egg_dataset"
+OUTPUT_DIR = PROJECT_ROOT / "egg_dataset_filtered"
 
 TARGET_CLASSES = {
     "hard boiled egg",
@@ -92,7 +96,7 @@ def main():
 
     for split in SPLITS:
 
-        image_dir = BASE_DIR / split / "images"
+        image_dir = DATASET_DIR / split / "images"
 
         if not image_dir.is_dir():
             continue

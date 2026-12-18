@@ -1,6 +1,5 @@
 """用 YOLO 的食物框引導 SAM2 分割，再計算各食物占用的像素數。"""
 
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -8,9 +7,8 @@ import torch
 from ultralytics.models.sam import SAM2Predictor
 
 
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_IMAGE = PROJECT_DIR / "img" / "img.png"
-MODEL_PATH = str(PROJECT_DIR / "weights" / "sam2.1_t.pt")
+from .config import SAM2_MODEL as MODEL_PATH
+
 SAM_CONF = 0.05  # SAM2 的信心度門檻，與 YOLO 偵測門檻分開設定
 MIN_AREA = 20    # 處理重疊前，少於 20 個像素的遮罩視為雜訊
 

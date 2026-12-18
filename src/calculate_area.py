@@ -1,13 +1,14 @@
-from pathlib import Path
 import cv2
 import numpy as np
 
 
-BASE_DIR = Path(__file__).resolve().parent
-PROJECT_DIR = BASE_DIR.parent
-DEFAULT_TEST_IMAGE = PROJECT_DIR / "img.png"
+if not __package__:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# 一般備用二值化設定
+from src.config import DEFAULT_IMAGE as DEFAULT_TEST_IMAGE
+
 USE_OTSU = True
 THRESH_VALUE = 120
 BLUR_KERNEL = 5

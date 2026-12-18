@@ -1,7 +1,10 @@
-# Use Python 3.10+ for the type annotations in calculate_area.py.
-# Data preparation, YOLO11 training, SAM2 inference and visualization
-numpy
-opencv-python
-PyYAML
-torch
-ultralytics
+# Python 3.11 or 3.12
+numpy==2.4.6
+opencv-python==5.1.0.95
+PyYAML==6.0.5
+torch==2.16.0
+torchvision==0.29.2
+ultralytics==8.4.246
+matplotlib==3.11.2
+scipy==1.17.1
+polars==2.2.0

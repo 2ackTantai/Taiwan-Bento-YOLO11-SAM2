@@ -1,4 +1,4 @@
-path: C:\merge_v2\merged_bento_v2
+path: datasets/bento
 train: train/images
 val: valid/images
 test: test/images

@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 
-from sam2_segment import (
+from .sam2_segment import (
     draw_detections_with_area,
     resize_for_display,
     summarize_areas,

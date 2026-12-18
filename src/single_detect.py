@@ -4,27 +4,15 @@ import torch
 from ultralytics import YOLO
 
 
-# ================= 設定區 =================
+if not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-
-WEIGHTS_PATH = (
-    BASE_DIR
-    / "runs"
-    / "bento_foodseg"
-    / "yolo11n_quick_test_416"
-    / "weights"
-    / "v3_best.pt"
+from src.config import (
+    CONF_THRESHOLD, DEFAULT_IMAGE, IMGSZ, IOU_THRESHOLD, YOLO_MODEL as WEIGHTS_PATH,
 )
 
-DEFAULT_IMAGE_PATH = str(BASE_DIR / "img" / "img.png")
-
-CONF_THRESHOLD = 0.25
-IOU_THRESHOLD = 0.45
-IMGSZ = 416
-
-# ==========================================
-
+DEFAULT_IMAGE_PATH = str(DEFAULT_IMAGE)
 
 
 def get_image_path() -> Path:

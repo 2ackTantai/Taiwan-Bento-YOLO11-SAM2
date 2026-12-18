@@ -15,6 +15,7 @@ __pycache__/
 *.pyo
 *.pyd
 .venv/
+.verify-env/
 venv/
 env/
 .pytest_cache/
@@ -25,10 +26,11 @@ env/
 .ipynb_checkpoints/
 
 # ================= Dataset =================
-train/
-valid/
-val/
-test/
+/datasets/
+/outputs/
+/merged_bento_foodseg/
+/egg_dataset/
+/egg_dataset_filtered/
 bento_data/
 food_data/
 *.cache
@@ -43,10 +45,11 @@ runs/
 *.engine
 
 # Allow selected weights
-!/merged_bento_v2/weights/best.pt
-!/merged_bento_v2/weights/sam2.1_t.pt
-!/merged_bento_v2/weights/yolo11n.pt
-!/merged_bento_v2/weights/v4.pt
+!/weights/best.pt
+!/weights/bento_v7.pt
+!/weights/sam2.1_t.pt
+!/weights/yolo11n.pt
+!/weights/v4.pt
 
 # ================= Local Settings =================
 resolved_data.yaml

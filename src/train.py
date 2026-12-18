@@ -1,26 +1,25 @@
 from pathlib import Path
+
+import torch
 import yaml
 from ultralytics import YOLO
-import torch
+
+if not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.config import DATASET_DIR, EXPECTED_NAMES, IMGSZ, RUNS_DIR, TRAIN_MODEL
+from src.dataset import prepare_data_yaml
 
 
 # ================= 設定區（V7 四類食物） =================
 
-DATASET_DIR = Path(__file__).resolve().parent.parent
-
-# 以 V3 權重初始化，依照資料集重新建立四類偵測頭。
-# resume=False 表示重新開始計算輪數，不接續 V3 的優化器狀態。
-MODEL_WEIGHTS = str(
-    DATASET_DIR / "weights" / "best.pt"
-)
-
-# 基本訓練參數
+MODEL_WEIGHTS = str(TRAIN_MODEL)
 EPOCHS = 40
 PATIENCE = 15
 LR0 = 0.0005
 LRF = 0.01
 CLOSE_MOSAIC = 10
-IMGSZ = 640
 BATCH_SIZE = 16
 
 # 優化器設定
@@ -50,120 +49,14 @@ SEED = 42
 SAVE_PERIOD = 10
 
 # 輸出位置
-PROJECT_DIR = str(DATASET_DIR / "runs" / "bento_foodseg")
+PROJECT_DIR = str(RUNS_DIR / "bento_foodseg")
 RUN_NAME = "yolo11n_v7_four_classes_from_v3_640"
 
 # 訓練完成後進行最終測試
 RUN_TEST_VAL = True
 
+
 # 四種類別設定，meat 包含海鮮。
-EXPECTED_NAMES = [
-    "rice_staple",
-    "meat",
-    "vegetable",
-    "egg",
-]
-
-# ==========================================================
-
-
-def prepare_data_yaml(dataset_dir: Path) -> Path:
-    """讀取原始 YAML，並重新設定資料集路徑。"""
-
-    src_yaml = dataset_dir / "data.yaml"
-
-    if not src_yaml.is_file():
-        alt_yaml = dataset_dir / "data"
-
-        if alt_yaml.is_file():
-            src_yaml = alt_yaml
-        else:
-            raise FileNotFoundError(
-                f"找不到 data.yaml 或 data 檔於：{dataset_dir}"
-            )
-
-    with open(src_yaml, "r", encoding="utf-8") as f:
-        data = yaml.safe_load(f) or {}
-
-    root_abs = dataset_dir.resolve()
-    data["path"] = root_abs.as_posix()
-
-    train_candidate = root_abs / "train" / "images"
-    valid_candidate = root_abs / "valid" / "images"
-    val_candidate = root_abs / "val" / "images"
-    test_candidate = root_abs / "test" / "images"
-
-    # 設定訓練集
-    if train_candidate.is_dir():
-        data["train"] = "train/images"
-    else:
-        raise FileNotFoundError(
-            f"找不到訓練集：{train_candidate}"
-        )
-
-    # 設定驗證集
-    if valid_candidate.is_dir():
-        data["val"] = "valid/images"
-
-    elif val_candidate.is_dir():
-        data["val"] = "val/images"
-
-    else:
-        raise FileNotFoundError("找不到驗證集資料夾")
-
-    # 設定測試集
-    if test_candidate.is_dir():
-        data["test"] = "test/images"
-    else:
-        data.pop("test", None)
-
-    # 確認類別設定
-    names = data.get("names", [])
-
-    if not names:
-        raise ValueError("data.yaml 缺少 names 類別設定")
-
-    if data.get("nc", len(names)) != len(names):
-        raise ValueError("data.yaml 的 nc 與 names 數量不一致")
-
-    # 確認類別及 ID 順序正確
-    if isinstance(names, dict):
-
-        names_dict = {
-            int(k): str(v)
-            for k, v in names.items()
-        }
-
-        if set(names_dict) != set(range(len(EXPECTED_NAMES))):
-            raise ValueError("data.yaml 的類別 ID 設定錯誤")
-
-        actual_names = [
-            names_dict[i]
-            for i in range(len(EXPECTED_NAMES))
-        ]
-
-    else:
-        actual_names = list(names)
-
-    if actual_names != EXPECTED_NAMES:
-        raise ValueError(
-            f"資料集類別或順序不一致：{actual_names}"
-        )
-
-    # 輸出修正後的 YAML
-    resolved_yaml = root_abs / "resolved_data.yaml"
-
-    with open(resolved_yaml, "w", encoding="utf-8") as f:
-        yaml.safe_dump(
-            data,
-            f,
-            allow_unicode=True,
-            sort_keys=False
-        )
-
-    return resolved_yaml
-
-
 def check_training_dataset(dataset_dir: Path) -> None:
     """檢查訓練圖片及標註，並統計各類別數量。"""
 

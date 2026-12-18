@@ -6,14 +6,17 @@ from pathlib import Path
 
 import cv2
 
-from sam2_segment import SAM2Segmenter
-from visualization import print_results, show_results
-from yolo_detect import detect_foods
+if __name__ == "__main__" and not __package__:
+    # Keep python src/main.py working alongside python -m src.main.
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = "src"
 
+from .config import DEFAULT_IMAGE
+from .sam2_segment import SAM2Segmenter
+from .visualization import print_results, show_results
+from .yolo_detect import detect_foods
 
-# 從 main.py 往上兩層找到專案目錄，從其他資料夾啟動也能找到預設圖片。
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-DEFAULT_IMAGE_PATH = str(PROJECT_DIR / "img" / "img.png")
 
 RESOLVE_OVERLAP = True          # 同一個像素只分給一個食物，避免重複計算面積
 SHOW_ROI_BINARY_WINDOWS = True  # 額外顯示每個食物的彩色裁切圖與黑白遮罩
@@ -35,7 +38,7 @@ def process_image(image):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("images", nargs="*", type=Path, default=[Path(DEFAULT_IMAGE_PATH)])
+    parser.add_argument("images", nargs="*", type=Path, default=[DEFAULT_IMAGE])
     parser.add_argument("--no-gui", action="store_true", help="只印出結果，略過繪圖和視窗")
     args = parser.parse_args()
 

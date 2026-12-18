@@ -1,19 +1,19 @@
-from pathlib import Path
 from ultralytics import YOLO
 import torch
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+if not __package__:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-WEIGHTS_PATH = (
-    BASE_DIR / "runs" / "bento_foodseg"
-    / "yolo11n_v7_four_classes_from_v3_640"
-    / "weights" / "best.pt"
-)
-
-DATA_YAML = BASE_DIR / "resolved_data.yaml"
+from src.config import DATASET_DIR, IMGSZ, RUNS_DIR, YOLO_MODEL as WEIGHTS_PATH
+from src.dataset import prepare_data_yaml
 
 
 def main():
+    data_yaml = prepare_data_yaml(DATASET_DIR)
+    if not (DATASET_DIR / "test/images").is_dir():
+        raise FileNotFoundError(DATASET_DIR / "test/images")
     device = 0 if torch.cuda.is_available() else "cpu"
 
     if not WEIGHTS_PATH.is_file():
@@ -21,15 +21,15 @@ def main():
     model = YOLO(str(WEIGHTS_PATH))
 
     metrics = model.val(
-        data=str(DATA_YAML),
+        data=str(data_yaml),
         split="test",
-        imgsz=640,
+        imgsz=IMGSZ,
         batch=16,
         device=device,
         workers=0,
         plots=True,
-        project=str(BASE_DIR / "runs" / "evaluation"),
-        name="v7_test",
+        project=str(RUNS_DIR / "evaluation"),
+        name=f"{WEIGHTS_PATH.stem}_test",
         exist_ok=False,
     )
 

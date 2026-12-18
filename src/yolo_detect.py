@@ -1,30 +1,29 @@
 """偵測食物。其他程式可呼叫 detect_foods()，直接執行本檔則會顯示偵測框。"""
 
+from functools import cache
 from pathlib import Path
 import cv2
 import torch
 from ultralytics import YOLO
 
 
-# 從 src 往上一層找到專案目錄，讓路徑不受執行位置影響。
-PROJECT_DIR = Path(__file__).resolve().parent.parent
-WEIGHTS_PATH = (
-    PROJECT_DIR / "runs" / "bento_foodseg"
-    / "yolo11n_v7_four_classes_from_v3_640"
-    / "weights" / "best.pt"
+if not __package__:
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.config import (
+    CONF_THRESHOLD, DEFAULT_IMAGE as DEFAULT_TEST_IMAGE, IMGSZ, IOU_THRESHOLD,
+    YOLO_MODEL as WEIGHTS_PATH,
 )
-DEFAULT_TEST_IMAGE = PROJECT_DIR / "img" / "img.png"
 
-CONF_THRESHOLD = 0.25  # 信心度門檻，調高會篩掉更多低分的框
-IOU_THRESHOLD = 0.45   # 同類框的重疊比例超過此值時，優先保留高分框
-IMGSZ = 640            # 模型推論時的目標影像尺寸（像素）
-
-
-# 匯入模組時載入一次，後續偵測共用同一個模型。
-if not WEIGHTS_PATH.is_file():
-    raise FileNotFoundError(f"找不到權重檔：{WEIGHTS_PATH}")
-model = YOLO(str(WEIGHTS_PATH))
 DEVICE = 0 if torch.cuda.is_available() else 'cpu'
+
+
+@cache
+def get_model() -> YOLO:
+    if not WEIGHTS_PATH.is_file():
+        raise FileNotFoundError(WEIGHTS_PATH)
+    return YOLO(str(WEIGHTS_PATH))
 
 
 def detect_foods(image) -> list[dict]:
@@ -34,7 +33,7 @@ def detect_foods(image) -> list[dict]:
     if isinstance(image, (str, Path)) and not Path(image).is_file():
         raise FileNotFoundError(f"找不到指定的圖片檔案：{image}")
 
-    results = model.predict(
+    results = get_model().predict(
         source=image,
         conf=CONF_THRESHOLD,
         iou=IOU_THRESHOLD,

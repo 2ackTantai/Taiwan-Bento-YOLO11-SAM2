@@ -1,19 +1,14 @@
 import shutil
 import hashlib
-from pathlib import Path
 from collections import Counter
 import yaml
 
-BASE_DIR = Path(__file__).resolve().parent
+if not __package__:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-# ================= 目標類別 =================
-
-TARGET_CLASSES = [
-    "rice_staple",
-    "meat",
-    "vegetable",
-    "egg",
-]
+from src.config import DATASET_DIR, EXPECTED_NAMES as TARGET_CLASSES, PROJECT_ROOT as BASE_DIR
 
 target_to_id = {
     name: i for i, name in enumerate(TARGET_CLASSES)
@@ -63,7 +58,7 @@ DATASETS = [
     },
 ]
 
-OUTPUT_DIR = BASE_DIR / "merged_bento_v2"
+OUTPUT_DIR = DATASET_DIR
 
 SPLITS = ["train", "valid", "test"]
 
