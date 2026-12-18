@@ -1,0 +1,7 @@
+# Use Python 3.10+ for the type annotations in calculate_area.py.
+# Data preparation, YOLO11 training, SAM2 inference and visualization
+numpy
+opencv-python
+PyYAML
+torch
+ultralytics
