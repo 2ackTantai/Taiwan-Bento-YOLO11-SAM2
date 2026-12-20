@@ -8,16 +8,16 @@ if not __package__:
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.config import DATASET_DIR, EXPECTED_NAMES, IMGSZ, RUNS_DIR, TRAIN_MODEL
+from src.config import CLEAN_DATASET_DIR, EXPECTED_NAMES, IMGSZ, RUNS_DIR, TRAIN_MODEL
 from src.dataset import prepare_data_yaml
 
 
-# ================= 設定區（V7 四類食物） =================
+# ================= 設定區（清理版四類食物） =================
 
 MODEL_WEIGHTS = str(TRAIN_MODEL)
-EPOCHS = 40
-PATIENCE = 15
-LR0 = 0.0005
+EPOCHS = 100
+PATIENCE = 25
+LR0 = 0.001
 LRF = 0.01
 CLOSE_MOSAIC = 10
 BATCH_SIZE = 16
@@ -26,7 +26,7 @@ BATCH_SIZE = 16
 OPTIMIZER = "AdamW"
 WEIGHT_DECAY = 0.0005
 WARMUP_EPOCHS = 3.0
-WARMUP_BIAS_LR = 0.1
+WARMUP_BIAS_LR = 0.0
 COS_LR = True
 
 # 資料增強設定
@@ -35,14 +35,16 @@ HSV_S = 0.3
 HSV_V = 0.2
 DEGREES = 5.0
 TRANSLATE = 0.1
-SCALE = 0.3
+# 清理版已包含重新裁切的橫向與直向照片，降低額外縮放及拼圖比例。
+SCALE = 0.2
+MULTI_SCALE = 0.15
 FLIPLR = 0.5
 FLIPUD = 0.0
-MOSAIC = 0.5
+MOSAIC = 0.25
 MIXUP = 0.0
 
 # 系統設定
-WORKERS = 0
+WORKERS = 2
 CACHE = False
 AMP = True
 SEED = 42
@@ -50,7 +52,7 @@ SAVE_PERIOD = 10
 
 # 輸出位置
 PROJECT_DIR = str(RUNS_DIR / "bento_foodseg")
-RUN_NAME = "yolo11n_v7_four_classes_from_v3_640"
+RUN_NAME = f"yolo11n_v9_clean_from_coco_{IMGSZ}"
 
 # 訓練完成後進行最終測試
 RUN_TEST_VAL = True
@@ -170,7 +172,7 @@ def check_training_dataset(dataset_dir: Path) -> None:
     total_objects = sum(class_counts.values())
 
     print("\n" + "=" * 75)
-    print("V7 訓練資料集檢查")
+    print("清理版訓練資料集檢查")
     print("=" * 75)
 
     print(f"訓練圖片總數：{len(images)}")
@@ -280,7 +282,7 @@ def main():
 
     # ================= 確認資料集 =================
 
-    dataset_path = Path(DATASET_DIR)
+    dataset_path = CLEAN_DATASET_DIR
 
     if not dataset_path.is_dir():
         raise FileNotFoundError(
@@ -306,10 +308,10 @@ def main():
 
             print(f"已清除舊快取：{cache_file}")
 
-    # 確認 V3 權重存在
+    # 確認 YOLO11n 權重存在
     if not Path(MODEL_WEIGHTS).is_file():
         raise FileNotFoundError(
-            f"找不到 V3 模型權重：{MODEL_WEIGHTS}"
+            f"找不到 YOLO11n 模型權重：{MODEL_WEIGHTS}"
         )
 
     # ================= 選擇運算裝置 =================
@@ -317,15 +319,17 @@ def main():
     device = 0 if torch.cuda.is_available() else "cpu"
 
     print("\n" + "=" * 60)
-    print("YOLO11n 便當食物辨識模型－V7 四類食物（繼承 V3）")
+    print("YOLO11n 便當食物辨識模型－清理版四類食物（COCO 預訓練權重）")
     print("=" * 60)
 
     print(f"資料集位置：{dataset_path}")
     print(f"設定檔位置：{yaml_path}")
     print(f"模型權重：{MODEL_WEIGHTS}")
+    print(f"訓練名稱：{RUN_NAME}")
     print(f"最大訓練輪數：{EPOCHS}")
     print(f"Early Stopping：{PATIENCE}")
     print(f"圖片大小：{IMGSZ} x {IMGSZ}")
+    print(f"多尺度範圍：±{MULTI_SCALE:.0%}")
     print(f"Batch Size：{BATCH_SIZE}")
     print(f"Optimizer：{OPTIMIZER}")
     print(f"初始學習率：{LR0}")
@@ -353,7 +357,7 @@ def main():
 
     print("=" * 60 + "\n")
 
-    # ================= 載入 V3 模型 =================
+    # ================= 載入 YOLO11n 模型 =================
 
     model = YOLO(MODEL_WEIGHTS)
 
@@ -384,6 +388,7 @@ def main():
         degrees=DEGREES,
         translate=TRANSLATE,
         scale=SCALE,
+        multi_scale=MULTI_SCALE,
         fliplr=FLIPLR,
         flipud=FLIPUD,
         mosaic=MOSAIC,
@@ -423,7 +428,7 @@ def main():
     last_weights = save_dir / "weights" / "last.pt"
 
     print("\n" + "=" * 60)
-    print("V7 微調完成！")
+    print("清理版訓練完成！")
     print("=" * 60)
 
     print(f"訓練結果：{save_dir}")
@@ -481,7 +486,7 @@ def main():
         )
 
         print("\n" + "=" * 60)
-        print(f"V7 最終模型評估結果：{split_to_eval}")
+        print(f"清理版最終模型評估結果：{split_to_eval}")
         print("=" * 60)
 
         print(f"Precision： {metrics.box.mp:.4f}")
@@ -516,36 +521,6 @@ def main():
             print(f"Egg Recall：    {r:.4f}")
             print(f"Egg mAP50：     {map50:.4f}")
             print(f"Egg mAP50-95：  {map95:.4f}")
-
-            if split_to_eval == "test":
-
-                # V3 原始測試結果
-                old_precision = 0.8283
-                old_recall = 0.4487
-                old_map50 = 0.6582
-                old_map95 = 0.3880
-
-                print("\n與 V3 原始模型測試結果比較：")
-
-                print(
-                    f"Precision："
-                    f"{(p - old_precision) * 100:+.2f} 百分點"
-                )
-
-                print(
-                    f"Recall："
-                    f"{(r - old_recall) * 100:+.2f} 百分點"
-                )
-
-                print(
-                    f"mAP50："
-                    f"{(map50 - old_map50) * 100:+.2f} 百分點"
-                )
-
-                print(
-                    f"mAP50-95："
-                    f"{(map95 - old_map95) * 100:+.2f} 百分點"
-                )
 
             print("=" * 60)
 

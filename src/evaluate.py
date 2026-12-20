@@ -1,24 +1,40 @@
+import argparse
+from pathlib import Path
+
+import yaml
 from ultralytics import YOLO
 import torch
 
 if not __package__:
     import sys
-    from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.config import DATASET_DIR, IMGSZ, RUNS_DIR, YOLO_MODEL as WEIGHTS_PATH
+from src.config import CLEAN_DATASET_DIR, EXPECTED_NAMES, IMGSZ, REFERENCE_DIR, RUNS_DIR, YOLO_MODEL
 from src.dataset import prepare_data_yaml
 
 
 def main():
-    data_yaml = prepare_data_yaml(DATASET_DIR)
-    if not (DATASET_DIR / "test/images").is_dir():
-        raise FileNotFoundError(DATASET_DIR / "test/images")
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--reference", action="store_true", help="檢查六張獨立保留的範例圖")
+    parser.add_argument("--weights", type=Path, default=YOLO_MODEL)
+    args = parser.parse_args()
+    root = REFERENCE_DIR if args.reference else CLEAN_DATASET_DIR
+    if not (root / "test/images").is_dir():
+        raise FileNotFoundError(root / "test/images")
+    if args.reference:
+        data_yaml = root / "resolved_data.yaml"
+        config = dict(path=root.as_posix(), train=None, val="test/images",
+                      test="test/images", names=EXPECTED_NAMES, nc=len(EXPECTED_NAMES))
+        data_yaml.write_text(yaml.safe_dump(config, sort_keys=False), encoding="utf-8")
+    else:
+        data_yaml = prepare_data_yaml(root)
     device = 0 if torch.cuda.is_available() else "cpu"
 
-    if not WEIGHTS_PATH.is_file():
-        raise FileNotFoundError(f"請先訓練四類模型或指定四類權重：{WEIGHTS_PATH}")
-    model = YOLO(str(WEIGHTS_PATH))
+    if not args.weights.is_file():
+        raise FileNotFoundError(args.weights)
+    model = YOLO(str(args.weights))
+    if list(model.names.values()) != EXPECTED_NAMES:
+        raise ValueError(f"模型類別與資料集不符：{model.names}")
 
     metrics = model.val(
         data=str(data_yaml),
@@ -29,7 +45,7 @@ def main():
         workers=0,
         plots=True,
         project=str(RUNS_DIR / "evaluation"),
-        name=f"{WEIGHTS_PATH.stem}_test",
+        name=f"{args.weights.stem}_{root.name}",
         exist_ok=False,
     )
 
