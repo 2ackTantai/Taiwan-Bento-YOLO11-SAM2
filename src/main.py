@@ -7,7 +7,7 @@ from pathlib import Path
 import cv2
 
 if __name__ == "__main__" and not __package__:
-    # Keep python src/main.py working alongside python -m src.main.
+    # 讓直接執行 src/main.py 和使用 python -m src.main 都能找到其他模組。
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     __package__ = "src"
@@ -31,25 +31,30 @@ def get_segmenter():
 
 
 def process_image(image, *, roi="auto"):
-    """roi 可為 auto、None（整張）或原圖的 (x1, y1, x2, y2)。"""
+    """找出每份食物的位置和面積。roi 可自動找餐盒、使用整張圖或指定裁切範圍。"""
+    # "auto" 找不到餐盒時會改用整張圖片。傳入 None 則直接使用整張圖片。
     if roi == "auto":
         roi = find_tray(image)
     frame = image
     if roi is not None:
+        # 前兩個數字是左上角，後兩個是右下角。裁切時不包含最右和最下的邊界。
         x, y, right, bottom = roi
         h, w = image.shape[:2]
         if not (0 <= x < right <= w and 0 <= y < bottom <= h):
             raise ValueError(f"餐盒 ROI {roi} 超出圖片或範圍無效，原圖尺寸 {w} × {h}")
+        # 裁切時先寫上下範圍，再寫左右範圍。YOLO 和 SAM2 共用這張小圖。
         frame = image[y:bottom, x:right].copy()
+    # 先找出食物的大概位置。有找到食物才需要載入 SAM2。
     detections = detect_foods(frame)
     if not detections:
         return []
     items = get_segmenter().segment_foods(frame, detections, resolve_overlap=RESOLVE_OVERLAP)
+    # 把小圖上的位置搬回原圖，畫框和計算面積時才能對準原來的食物。
     return restore_coordinates(items, image, roi) if roi is not None else items
 
 
 def analyze_image(image, *, roi="auto", expected=EXPECTED_NAMES):
-    """Return diagnostic detections and quality-gated areas in original pixels."""
+    """回傳每份食物的辨識結果和品質報告。需要人工確認時，auto_areas 會是 None。"""
     if roi == "auto":
         roi = find_tray(image)
         tray_status = "auto" if roi else "missing"
@@ -60,17 +65,20 @@ def analyze_image(image, *, roi="auto", expected=EXPECTED_NAMES):
     if roi:
         x, y, right, bottom = roi
         frame = image[y:bottom, x:right]
+    # 用裁切範圍檢查亮度與清晰度，避免桌面背景影響判斷。
     report = check_quality(frame, items, tray_status, expected)
     report["roi"] = roi
     return items, report
 
 
 def main():
+    """依序處理指定的圖片，印出面積和品質報告。加上 --no-gui 就不開視窗。"""
     parser = argparse.ArgumentParser()
     parser.add_argument("images", nargs="*", type=Path, default=[DEFAULT_IMAGE])
     parser.add_argument("--no-gui", action="store_true", help="只印出結果，略過繪圖和視窗")
     parser.add_argument("--expected", nargs="+", choices=EXPECTED_NAMES, default=EXPECTED_NAMES,
                         help="預期存在的食物類別，缺少時需要人工確認")
+    # 手動指定裁切範圍和停用裁切只能選一個。
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--no-roi", action="store_true", help="略過餐盒定位，使用整張圖片")
     mode.add_argument("--roi", nargs=4, type=int, metavar=("X1", "Y1", "X2", "Y2"),
@@ -78,6 +86,7 @@ def main():
     args = parser.parse_args()
 
     for path in args.images:
+        # 一次只處理一張照片。傳入多張時會依序顯示各自的結果。
         if not path.is_file():
             raise FileNotFoundError(f"找不到圖片：{path}")
         image = cv2.imread(str(path))
@@ -94,6 +103,7 @@ def main():
             print(f"餐盒 ROI（左上、右下）：{roi}")
         print(f"圖片：{path.name}，偵測到 {len(items)} 個目標")
         if items:
+            # 需要人工確認時仍印出數字，方便對照圖片找原因。
             if report["auto_areas"] is None:
                 print("以下面積僅供人工檢查。")
             print_results(items, resolve_overlap=RESOLVE_OVERLAP)

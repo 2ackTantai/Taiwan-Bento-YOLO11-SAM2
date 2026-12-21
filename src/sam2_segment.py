@@ -27,6 +27,7 @@ def clip_bbox(bbox, shape):
 
 
 class SAM2Segmenter:
+    """把 YOLO 找到的方框交給 SAM2，找出框內哪些像素屬於食物。"""
     def __init__(self, model_path=MODEL_PATH, device=None):
         """建立一次預測器，後續可用同一個物件處理多張圖片。"""
         if device is None:
@@ -62,15 +63,18 @@ class SAM2Segmenter:
 
         if valid:
             try:
+                # 同一張圖只交給模型準備一次，後面的每批框都沿用這張圖。
                 self.predictor.set_image(image)
                 # 限制每批框數，避免大量全尺寸遮罩同時占用記憶體。
                 for start in range(0, len(valid), 16):
                     self._segment_batch(valid[start:start + 16], image.shape[:2])
             finally:
+                # 即使分割失敗也清掉這張圖，避免影響下一張。
                 self.predictor.reset_image()
         return finalize_masks(image, items, resolve_overlap)
 
     def _segment_batch(self, items, shape):
+        """一次處理一批框，把每個遮罩和分數放回對應的食物資料。"""
         result = self.predictor(bboxes=[list(item["coords"]) for item in items])[0]
         masks = result.masks
         # SAM2 可能濾掉低分遮罩。數量不符時逐框確認，避免錯配。
@@ -91,16 +95,19 @@ class SAM2Segmenter:
             scores = [None] * len(candidates)
         for i, item in enumerate(items):
             if len(items) == 1 and scores[0] is not None:
+                # 同一個框有多個候選遮罩時，選 SAM2 分數最高的那個。
                 i = int(np.argmax(scores))
             self._store_mask(item, shape, candidates[i], scores[i])
 
     @staticmethod
     def _store_mask(item, shape, candidate=None, score=None, status="no_mask"):
+        """只保留框內的食物像素。遮罩太小時清空它，並記下原因。"""
         mask = np.zeros(shape, dtype=np.uint8)
         area = 0
         if candidate is not None:
             x1, y1, x2, y2 = item["coords"]
             region = mask[y1:y2, x1:x2]
+            # 把模型結果變成黑白圖。白色 255 代表食物，黑色 0 代表背景。
             region[:] = (candidate[y1:y2, x1:x2] > 0.5) * np.uint8(255)
             area = cv2.countNonZero(region)
             status = "ok"
@@ -108,6 +115,7 @@ class SAM2Segmenter:
                 region.fill(0)
                 area = 0
                 status = "too_small"
+        # 保留原始遮罩，後面才能知道食物之間原本重疊了多少。
         item.update(raw_mask=mask, raw_area_px=area, sam_score=score, status=status)
 
 
@@ -128,10 +136,12 @@ def finalize_masks(image, items, resolve_overlap=True):
         binary = mask[y1:y2, x1:x2]
         area = item["raw_area_px"]
         if resolve_overlap and area:
+            # 只查看目前方框內，哪些像素已經分給前面的食物。
             taken = claimed[y1:y2, x1:x2]
             mask = np.zeros_like(mask)
             binary = mask[y1:y2, x1:x2]
             cv2.subtract(item["raw_mask"][y1:y2, x1:x2], taken, dst=binary)
+            # 把這次分到的像素標為已使用，下一份食物就不會重複計算。
             taken |= binary
             area = cv2.countNonZero(binary)
         box_area = max(0, x2 - x1) * max(0, y2 - y1)
@@ -157,6 +167,7 @@ def summarize_areas(items):
     for item in items:
         label = item["label"]
         if label in masks:
+            # 合併同類食物的白色區域。同一位置即使出現兩次也只算一次。
             masks[label] |= item["mask"]
         else:
             masks[label] = item["mask"].copy()

@@ -1,3 +1,5 @@
+"""用已標註的便當圖片訓練 YOLO，完成後評估表現最好的模型。"""
+
 import argparse
 from pathlib import Path
 
@@ -16,11 +18,14 @@ from src.dataset import prepare_data_yaml
 # ================= 設定區（清理版四類食物） =================
 
 MODEL_WEIGHTS = str(TRAIN_MODEL)
+# 一輪代表走過一次訓練資料。連續 PATIENCE 輪沒有進步就提早結束。
 EPOCHS = 100
 PATIENCE = 25
+# 學習率決定每次調整模型的幅度。LR0 是起始值，LRF 是結束時的倍率。
 LR0 = 0.001
 LRF = 0.01
 CLOSE_MOSAIC = 10
+# 每批同時處理的圖片數量，顯示卡記憶體不足時可以調小。
 BATCH_SIZE = 16
 
 # 優化器設定
@@ -31,6 +36,7 @@ WARMUP_BIAS_LR = 0.0
 COS_LR = True
 
 # 資料增強設定
+# 模擬不同的顏色濃淡和光線，讓模型看過更多拍攝情況。
 HSV_H = 0.01
 HSV_S = 0.3
 HSV_V = 0.2
@@ -41,6 +47,7 @@ SCALE = 0.2
 MULTI_SCALE = 0.15
 FLIPLR = 0.5
 FLIPUD = 0.0
+# 隨機把多張照片拼成一張來訓練。0.25 代表使用機率為 25%。
 MOSAIC = 0.25
 MIXUP = 0.0
 
@@ -61,7 +68,7 @@ RUN_TEST_VAL = True
 
 # 四種類別設定，meat 包含海鮮。
 def check_training_dataset(dataset_dir: Path, *, supplemental=False) -> None:
-    """檢查訓練圖片及標註，並統計各類別數量。"""
+    """檢查圖片與標註是否配對，統計各類數量，並找出格式錯誤。"""
 
     image_dir = dataset_dir / "train" / "images"
     label_dir = dataset_dir / "train" / "labels"
@@ -121,6 +128,7 @@ def check_training_dataset(dataset_dir: Path, *, supplemental=False) -> None:
 
             parts = line.split()
 
+            # 空白行直接略過。空餐盒可以有一個沒有任何框的標註檔。
             if not parts:
                 continue
 
@@ -219,6 +227,7 @@ def check_training_dataset(dataset_dir: Path, *, supplemental=False) -> None:
         for filename in orphan_labels[:10]:
             print(filename)
 
+    # 補充資料必須成對，避免把忘記標註的圖片當成空餐盒。
     if supplemental and (missing_labels or orphan_labels):
         raise ValueError("補充訓練圖片與標註必須一一對應")
 
@@ -244,7 +253,7 @@ def print_per_class_metrics(
     metrics,
     class_names: dict[int, str]
 ) -> None:
-    """印出每個類別的偵測指標。"""
+    """分別列出主食、肉類、蔬菜和蛋的辨識成績。"""
 
     box = metrics.box
 
@@ -284,6 +293,7 @@ def print_per_class_metrics(
 
 
 def main():
+    """準備資料、訓練模型並評估結果。加上 --supplement 可使用補充照片。"""
     parser = argparse.ArgumentParser()
     parser.add_argument("--supplement", action="store_true", help="加入額外蛋類及餐後照片")
     args = parser.parse_args()
@@ -436,6 +446,7 @@ def main():
 
     save_dir = Path(results.save_dir)
 
+    # best.pt 是驗證表現最好的版本，last.pt 是最後一輪的版本。
     best_weights = save_dir / "weights" / "best.pt"
     last_weights = save_dir / "weights" / "last.pt"
 

@@ -1,3 +1,5 @@
+"""從外部資料集挑出只標了蛋的圖片，另存成便當專案使用的格式。"""
+
 from collections import Counter
 import hashlib
 import shutil
@@ -22,6 +24,7 @@ TARGET_CLASSES = {
     "sunny side up",
 }
 
+# 來源資料的蛋可能有不同編號，匯入便當專案後一律用 3。
 TARGET_ID = 3
 
 SPLITS = ["train", "valid", "val", "test"]
@@ -34,6 +37,7 @@ IMAGE_EXTENSIONS = {
 
 
 def normalize_name(name):
+    """統一類別名稱的寫法，方便比對不同來源的蛋類標籤。"""
     return " ".join(
         str(name).lower()
         .replace("_", " ")
@@ -43,11 +47,13 @@ def normalize_name(name):
 
 
 def image_hash(path):
+    """依檔案內容產生識別碼，方便找出完全相同的圖片。"""
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def main():
 
+    """先找出來源資料中蛋的編號，再檢查標註、排除重複圖片並另存。"""
     yaml_path = SOURCE_DIR / "data.yaml"
 
     if not yaml_path.is_file():
@@ -60,6 +66,7 @@ def main():
 
     names = data["names"]
 
+    # 如果來源只列出名稱，就用排列順序當作編號，從 0 開始。
     if isinstance(names, list):
         names = dict(enumerate(names))
     else:
@@ -184,6 +191,7 @@ def main():
                     valid = False
                     break
 
+                # 只換掉第一欄的類別編號，後面四欄的框位置和大小照原樣保留。
                 converted.append(
                     f"{TARGET_ID} " + " ".join(parts[1:])
                 )

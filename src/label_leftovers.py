@@ -1,4 +1,4 @@
-"""Manually label new training-only meal photos. No predictions are auto-saved."""
+"""手動框選餐後剩下的食物，把確認過的照片和標註加入補充訓練集。"""
 
 import argparse
 import hashlib
@@ -11,7 +11,9 @@ from .config import CLEAN_DATASET_DIR, EXPECTED_NAMES, REFERENCE_DIR, SUPPLEMENT
 
 
 def label_photo(image):
+    """回傳 YOLO 標註文字。空字串表示確認空餐盒，None 表示跳過這張圖。"""
     height, width = image.shape[:2]
+    # 縮小到螢幕放得下的尺寸。儲存時用比例記錄位置，所以仍能對回原圖。
     scale = min(1, 1200 / width, 720 / height)
     display = cv2.resize(image, (round(width * scale), round(height * scale)))
     h, w = display.shape[:2]
@@ -27,6 +29,7 @@ def label_photo(image):
         key = cv2.waitKey(60) & 255
         if key == 27 or cv2.getWindowProperty(title, cv2.WND_PROP_VISIBLE) < 1:
             return None
+        # 按數字選類別，再用滑鼠框選。取消框選時寬或高為 0。
         if ord("0") <= key <= ord("3"):
             x, y, bw, bh = cv2.selectROI(title, canvas, fromCenter=False)
             if bw and bh:
@@ -36,11 +39,13 @@ def label_photo(image):
         elif key == ord("e") and not boxes:
             return ""
         elif key == ord("s") and boxes:
+            # 每行依序寫入類別、中心點位置、寬、高。座標和尺寸都換成 0 到 1 的比例。
             return "".join(f"{cls} {(x+bw/2)/w:.8f} {(y+bh/2)/h:.8f} {bw/w:.8f} {bh/h:.8f}\n"
                            for cls, x, y, bw, bh in boxes)
 
 
 def save_photo(data, labels, root):
+    """把圖片和標註存成同名的 PNG 和 TXT，保留先前已存的檔案。"""
     stem = "leftover_" + hashlib.sha256(data).hexdigest()
     photo = root / "images" / (stem + ".png")
     label = root / "labels" / (stem + ".txt")
@@ -54,16 +59,18 @@ def save_photo(data, labels, root):
         with label.open("x", encoding="ascii") as stream:
             stream.write(labels)
     except Exception:
+        # 如果標註寫入失敗，移除這次剛存的圖片，避免只有圖片沒有標註。
         photo.unlink()
         raise
     return photo
 
 
 def main():
+    """逐張檢查輸入照片，略過完全重複的檔案，只儲存手動確認的結果。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("images", type=Path, nargs="+")
     args = parser.parse_args()
-    # Compare encoded files against existing splits. Related shots still need source grouping.
+    # 只能辨認內容完全相同的檔案。同一餐的不同照片仍要由人員放在同一組。
     by_size = defaultdict(list)
     known = set()
     for root in (CLEAN_DATASET_DIR, REFERENCE_DIR, SUPPLEMENT_DIR):
@@ -80,6 +87,7 @@ def main():
             ok, encoded = cv2.imencode(".png", image)
             if not ok:
                 raise ValueError(photo)
+            # 先比對檔案大小，只有大小相同的檔案才需要讀取內容。
             for size in (photo.stat().st_size, encoded.nbytes):
                 for candidate in by_size.pop(size, []):
                     known.add(hashlib.sha256(candidate.read_bytes()).digest())

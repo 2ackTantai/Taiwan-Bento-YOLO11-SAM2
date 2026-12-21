@@ -1,3 +1,5 @@
+"""把本機的資料夾位置寫進 YOLO 讀取的設定檔。"""
+
 from pathlib import Path
 
 import yaml
@@ -6,9 +8,10 @@ from .config import DATA_CONFIG, EXPECTED_NAMES
 
 
 def prepare_data_yaml(dataset_dir: Path, *, supplement: Path | None = None) -> Path:
-    """讀取原始 YAML，並重新設定資料集路徑。"""
+    """檢查圖片路徑和類別順序，建立新的 YAML 設定檔並回傳檔案路徑。"""
 
     src_yaml = dataset_dir / "data.yaml"
+    # 資料集裡沒有自己的設定檔時，就使用專案共用的設定。
     if not src_yaml.is_file():
         src_yaml = DATA_CONFIG
 
@@ -57,6 +60,7 @@ def prepare_data_yaml(dataset_dir: Path, *, supplement: Path | None = None) -> P
         raise ValueError("data.yaml 的 nc 與 names 數量不一致")
 
     # 確認類別及 ID 順序正確
+    # 有些設定用編號當鍵，有些直接列出名稱。先統一順序，再檢查類別。
     if isinstance(names, dict):
 
         names_dict = {
@@ -82,6 +86,7 @@ def prepare_data_yaml(dataset_dir: Path, *, supplement: Path | None = None) -> P
 
     # 輸出修正後的 YAML
     resolved_yaml = root_abs / "resolved_data.yaml"
+    # 補充照片只加到訓練集，驗證和測試仍使用原本的圖片。
     if supplement is not None:
         extra = supplement.resolve() / "train" / "images"
         if not extra.is_dir() or extra.samefile(train_candidate):

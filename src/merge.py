@@ -1,3 +1,5 @@
+"""把兩份資料集整理成同一套食物類別，保留原本的訓練、驗證和測試分組。"""
+
 import shutil
 import hashlib
 from collections import Counter
@@ -69,6 +71,7 @@ IMG_EXTS = {
 # ================= 讀取 YAML =================
 
 def load_names(yaml_path):
+    """讀取各類別的編號與名稱，統一整理成「編號 → 名稱」。"""
     with open(yaml_path, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)
 
@@ -89,6 +92,7 @@ def load_names(yaml_path):
 # ================= 圖片重複檢查 =================
 
 def image_hash(img_path):
+    """用檔案內容判斷兩張圖片是否完全一樣，即使檔名不同也能比對。"""
     return hashlib.sha256(
         img_path.read_bytes()
     ).hexdigest()
@@ -97,6 +101,7 @@ def image_hash(img_path):
 # ================= 標註格式轉換 =================
 
 def convert_label(line, id_remap):
+    """把一行標註換成新的類別編號和方框座標，無法使用時回傳 None。"""
     parts = line.strip().split()
 
     if len(parts) < 5:
@@ -121,14 +126,16 @@ def convert_label(line, id_remap):
     if len(coords) == 4:
         x, y, w, h = coords
 
-    # YOLO Segmentation 轉 Bounding Box
+    # 把多邊形換成剛好能包住它的矩形框。
     elif len(coords) >= 6 and len(coords) % 2 == 0:
+        # 多邊形的座標依序是 x、y、x、y。分開取出後，就能找出最外面的四條邊。
         xs = coords[0::2]
         ys = coords[1::2]
 
         xmin, xmax = min(xs), max(xs)
         ymin, ymax = min(ys), max(ys)
 
+        # YOLO 要求的是框的中心點和寬高，所以用左右邊界的平均值算中心。
         x = (xmin + xmax) / 2
         y = (ymin + ymax) / 2
         w = xmax - xmin
@@ -159,6 +166,7 @@ def convert_label(line, id_remap):
 def merge():
 
     # 避免覆蓋之前合併的結果
+    """檢查來源、轉換標註、略過重複圖片，最後寫出合併後的資料集。"""
     if OUTPUT_DIR.exists():
         raise FileExistsError(
             f"輸出資料夾已存在：{OUTPUT_DIR}\n"
@@ -283,6 +291,7 @@ def merge():
                 # 檢查完全相同的圖片
                 img_hash = image_hash(img_path)
 
+                # 所有分組共用同一份記錄，已收過的圖片就不再加入。
                 if img_hash in seen_hashes:
                     skipped_duplicate += 1
                     continue

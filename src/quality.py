@@ -1,4 +1,4 @@
-"""Check one photo before releasing areas for automatic meal comparisons."""
+"""檢查照片和辨識結果，決定這張照片的食物面積能否用來比較。"""
 
 import cv2
 import numpy as np
@@ -10,11 +10,13 @@ from .sam2_segment import summarize_areas
 
 
 def image_quality(frame):
+    """檢查畫面是否太亮、太暗或模糊，並保留測量值。"""
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
     scale = min(1, 640 / max(gray.shape))
     if scale < 1:
         gray = cv2.resize(gray, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
     brightness = float(gray.mean())
+    # 用相鄰像素的亮度變化估計清晰度。失焦時，邊緣通常比較不明顯。
     sharpness = float(cv2.Laplacian(gray, cv2.CV_64F).var())
     issues = []
     low, high = BRIGHTNESS_RANGE
@@ -26,16 +28,17 @@ def image_quality(frame):
 
 
 def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
-    """Use masks before overlap removal so the allocation order cannot hide conflicts."""
+    """用去重前的遮罩找出重疊，再決定能否使用去重後的面積。"""
     image = image_quality(frame)
     issues = {label: [] for label in EXPECTED_NAMES}
     warnings = {label: [] for label in EXPECTED_NAMES}
     present = {item["label"] for item in items}
+    # 缺少預期的食物可能是漏判，不能直接當成已經吃完。
     for label in expected:
         if label not in present:
             issues[label].append("未偵測到，請確認是否有此食物")
 
-    # Count every raw pixel once per mask. A pixel may have both kinds of overlap.
+    # 先按類別記錄每個像素被幾個遮罩圈到。同一點可能同時有同類和跨類重疊。
     by_class = {}
     borderline = []
     for index, item in enumerate(items, 1):
@@ -44,6 +47,7 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
             by_class[label] = np.zeros_like(item["raw_mask"], dtype=np.uint16)
         by_class[label] += item["raw_mask"] > 0
         if CLASS_THRESHOLDS[label] <= item["conf"] < CLASS_THRESHOLDS[label] + REVIEW_CONF_MARGIN:
+            # 這個框通過了偵測門檻，但分數很接近下限，先記下來。
             borderline.append(index)
     coverage = sum(by_class.values())
     overlaps = []
@@ -56,7 +60,9 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
         area = item["raw_area_px"]
         mask = item["raw_mask"] > 0
         own = by_class[label]
+        # 同一類在這個位置出現兩次以上，例如兩個白飯框都圈到同一粒米。
         same = np.count_nonzero(mask & (own > 1)) / area if area else 0
+        # 總數比同類數量多，表示還有其他類食物也圈到了這個像素。
         cross = np.count_nonzero(mask & (coverage > own)) / area if area else 0
         overlaps.append(np.count_nonzero(mask & (coverage > 1)) / area if area else 0)
         same_class.append(same)
@@ -66,6 +72,7 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
         if cross >= WARN_CROSS_OVERLAP:
             target = reasons if cross > MAX_CROSS_OVERLAP else warnings[label]
             target.append(tag + f"跨類重疊 {cross:.1%}")
+        # 同類食物完全重複時，其中一個框去重後會剩 0 像素，這是正常情況。
         duplicate = item["status"] == "fully_overlapped" and same == 1 and area > 0
         if not duplicate and (item["status"] != "ok" or not item["area_px"] or not area):
             reasons.append(tag + f"遮罩無效 ({item['status']})")
@@ -77,9 +84,11 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
         if item["sam_score"] is None or item["sam_score"] < MIN_SAM_SCORE:
             reasons.append(tag + "分割分數偏低或缺失")
 
+    # 只要有一項需要人工確認，就優先顯示 REVIEW。只有警告時仍可使用面積。
     review = (not items or image["issues"] or tray_status not in ("auto", "manual")
               or any(issues.values()))
     status = "WARNING" if any(warnings.values()) else "PASS"
+    # PASS 和 WARNING 都會回傳各類面積。REVIEW 仍保留檢查結果，但不提供自動計算用的面積。
     return dict(status="REVIEW" if review else status, image=image, tray=tray_status,
                 warnings=warnings, same_class_overlap=same_class, cross_class_overlap=cross_class,
                 issues=issues, detected=sorted(present), overlap_fractions=overlaps,
@@ -87,6 +96,7 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
 
 
 def print_quality(report):
+    """逐類列出警告和需要人工檢查的原因，編號對應畫面中的食物框。"""
     tray = {"auto": "正常", "manual": "手動指定", "missing": "找不到可靠外框",
             "disabled": "已停用，需確認範圍"}
     print("\n========== 辨識品質分析 ==========")

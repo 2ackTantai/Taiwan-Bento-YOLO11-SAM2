@@ -1,3 +1,5 @@
+"""用 OpenCV 的顏色和亮度估算食物面積。主程式另外使用 SAM2 分割。"""
+
 import cv2
 import numpy as np
 
@@ -41,6 +43,7 @@ def crop_roi(
         bh = max(0.0, y2 - y1)
         dx = bw * inset_ratio
         dy = bh * inset_ratio
+        # 左右或上下都要內縮，所以要扣掉兩邊的寬度。太小的框就維持原樣。
         if bw - 2 * dx >= 4 and bh - 2 * dy >= 4:
             x1 += dx
             y1 += dy
@@ -76,6 +79,7 @@ def build_exclude_mask_for_roi(
             continue
 
         ox1, oy1, ox2, oy2 = [int(round(v)) for v in other["bbox"]]
+        # 先找兩個框相交的部分，再減掉裁切起點，換成小圖上的位置。
         ix1 = max(rx1, ox1) - rx1
         iy1 = max(ry1, oy1) - ry1
         ix2 = min(rx2, ox2) - rx1
@@ -92,7 +96,7 @@ def refine_component_mask(
     min_area_ratio: float = MIN_COMPONENT_RATIO,
     keep_multi_near_center: bool = KEEP_NEAR_CENTER_MULTI,
 ) -> np.ndarray:
-    """透過連通元件篩選主體區域，支援保留多個靠近中心的主體區塊。"""
+    """把相連的白色像素分組，優先保留較大、靠近中心的區塊。"""
     if binary_mask is None or binary_mask.size == 0:
         return binary_mask
 
@@ -110,6 +114,7 @@ def refine_component_mask(
     max_dist = max(np.hypot(cx, cy), 1e-6)
 
     candidates = []
+    # 編號 0 是背景，從 1 開始才是白色區塊。
     for label_id in range(1, num_labels):
         area = int(stats[label_id, cv2.CC_STAT_AREA])
         if area < min_area:
@@ -117,6 +122,7 @@ def refine_component_mask(
 
         mx, my = centroids[label_id]
         norm_dist = np.hypot(mx - cx, my - cy) / max_dist
+        # 面積越大、越靠近中心，越可能是想找的食物。
         score = area * max(0.2, 1.0 - 0.5 * norm_dist)
         candidates.append((label_id, area, norm_dist, score))
 
@@ -141,8 +147,9 @@ def refine_component_mask(
 
 
 def segment_by_label(roi: np.ndarray, label: str, keep_mask: np.ndarray) -> np.ndarray:
-    """依食材類別選擇較合適的色彩/灰階分割與形態學修補。"""
+    """依食物種類挑選顏色或亮度，產生白色代表食物的黑白圖。"""
     hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+    # H 代表顏色種類，S 代表顏色濃淡，V 代表亮度。
     h_ch, s_ch, v_ch = cv2.split(hsv)
 
     if label == "rice_staple":
@@ -191,6 +198,7 @@ def segment_by_label(roi: np.ndarray, label: str, keep_mask: np.ndarray) -> np.n
     if BLUR_KERNEL and BLUR_KERNEL >= 3 and BLUR_KERNEL % 2 == 1:
         gray = cv2.GaussianBlur(gray, (BLUR_KERNEL, BLUR_KERNEL), 0)
 
+    # 開啟時由圖片亮度自動決定黑白分界，關閉時使用固定值。
     if USE_OTSU:
         _, mask = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     else:
@@ -213,7 +221,7 @@ def calculate_roi_area(
     claimed_mask: np.ndarray | None = None,
     update_claimed: bool = False,
 ) -> dict:
-    """裁切 bbox 區域並做二值化與主體篩選，回傳前景像素面積與裁切/二值化影像。"""
+    """從食物框裁出小圖，回傳食物面積、占比、小圖和黑白遮罩。"""
     roi, coords = crop_roi(image, bbox)
     if roi is None or roi.size == 0:
         return {
@@ -229,6 +237,7 @@ def calculate_roi_area(
     keep_mask = build_exclude_mask_for_roi(roi.shape, coords, other_items)
     binary = segment_by_label(roi, label=label, keep_mask=keep_mask)
 
+    # 如果有記錄已計算的像素，先把它們從這一份食物扣掉。
     if claimed_mask is not None and claimed_mask.shape[:2] == image.shape[:2]:
         rx1, ry1, rx2, ry2 = coords
         claimed_roi = claimed_mask[ry1:ry2, rx1:rx2]
@@ -238,6 +247,7 @@ def calculate_roi_area(
                 claimed_mask[ry1:ry2, rx1:rx2] = cv2.bitwise_or(claimed_roi, binary)
 
     area_px = int(cv2.countNonZero(binary))
+    # 占比的分母是裁切框面積。這個百分比不能直接當成剩食率。
     ratio = (area_px / box_area_px * 100.0) if box_area_px > 0 else 0.0
 
     return {
@@ -288,6 +298,7 @@ def _standalone_run():
         raise ValueError(f"無法讀取測試圖片：{DEFAULT_TEST_IMAGE}")
 
     h, w = image.shape[:2]
+    # 測試時直接取圖片中央的長方形，沒有先用 YOLO 找白飯。
     sample_bbox = [w * 0.25, h * 0.25, w * 0.75, h * 0.75]
     info = calculate_roi_area(image, sample_bbox, label="rice_staple")
 

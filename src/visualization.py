@@ -22,6 +22,7 @@ def fit_canvas(img, target_w, target_h, interp):
     x = (target_w - width) // 2
     y = (target_h - height) // 2
     canvas = np.zeros((target_h, target_w, 3), dtype=np.uint8)
+    # 長寬使用同一個縮放比例，避免把食物拉長或壓扁。
     resized = cv2.resize(img, (width, height), interpolation=interp)
     canvas[y:y + height, x:x + width] = resized[..., None] if resized.ndim == 2 else resized
     return canvas
@@ -94,6 +95,7 @@ def print_results(items, resolve_overlap=True):
             label = item["label"]
             summary[label] = summary.get(label, 0) + item["area_px"]
     else:
+        # 同一類的框可能重疊。先把這些遮罩合成一張，再算白色像素的數量。
         summary = summarize_areas(items)
 
     for label, area in summary.items():
@@ -118,6 +120,7 @@ def show_results(image, items, show_montage=True):
             cv2.imshow("Cropped ROI | SAM2 Binary Mask", resize_for_display(montage))
 
     print("\n按任意鍵關閉視窗...")
+    # 停在結果畫面等按鍵，按下後才會關閉視窗並處理下一張。
     cv2.waitKey(0)
     cv2.destroyAllWindows()
     cv2.waitKey(1)  # 讓 OpenCV 處理關閉視窗的事件
