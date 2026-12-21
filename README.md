@@ -20,11 +20,49 @@ python -m pip install -r requirements.txt
 ```sh
 python -m src.main --no-gui
 python -m src.main img/test2.jpg img/test3.jpg
-python -m src.single_detect
-python -m src.test_sam2
 ```
 
-第一行使用內建的 `img/img.png` 並輸出文字結果。其餘指令需要圖形桌面。最後一行用滑鼠框選區域測試 SAM2。
+第一行使用內建的 `img/img.png` 並輸出文字結果。第二行需要圖形桌面。
+
+### 獨立測試與視覺化
+
+在 VS Code 直接執行下列任一測試檔即可開啟預覽。預設圖片是 `img/img.png`，也可以在檔名後指定圖片路徑。保留原有的 `--demo` 用法。
+
+```sh
+python tests/test_tray_roi.py
+python tests/test_yolo_detect.py img/img.png
+python tests/test_sam2_segment.py
+```
+
+| 視窗 | 操作 |
+| --- | --- |
+| Tray ROI | 左側檢查原圖定位框，右側檢查裁切結果。滑桿依序調整最小面積占比、輪廓面積占外接矩形的比例下限、裁切邊距。找不到合適的裁切區時顯示原圖。 |
+| YOLO11 | 調整 Confidence 和 IoU 百分比後重新偵測。終端機列出類別、信心度與原圖座標。 |
+| SAM2 | 拖曳滑鼠框選，按 Enter 或空白鍵確認每個框，再按 Esc 完成。左側顯示分割結果，右側比較裁切圖與遮罩。切換 Remove overlap 比較扣除重疊前後的面積，按 R 重新框選。 |
+
+結果視窗按 Q 或 Esc 離開。滑桿只影響當次預覽，不會寫入設定檔。ROI 與 YOLO 分別使用完整原圖，SAM2 使用手動框。完整流程請執行 `python -m src.main`。
+
+單檔加上 `--unit` 可只跑單元測試。以下指令依序執行全部單元測試與三個無視窗預覽。
+
+```sh
+python -m unittest discover -s tests -v
+python tests/test_tray_roi.py --no-gui
+python tests/test_yolo_detect.py --no-gui
+python tests/test_sam2_segment.py --bbox 564 118 754 311 --no-gui
+```
+
+### 餐盒 ROI 裁切
+
+`src.main` 預設先用 OpenCV 尋找包住畫面中心、外框完整的矩形餐盒，四周各保留約 5% 邊距，再把同一張裁切圖交給 YOLO11 和 SAM2。結果視窗中青色外框表示裁切區，偵測框和遮罩已映回原圖。面積仍以原圖像素計算。
+
+```powershell
+python -m src.main img/img.png --roi 57 85 1146 822
+python -m src.main img/img.png --no-roi --no-gui
+```
+
+`--roi X1 Y1 X2 Y2` 使用原圖左上角及右下角座標，不含右下界。固定攝影機拍攝餐前餐後照片時，建議先確認兩張圖片的尺寸、餐盒位置一致，再套用同一組座標。程式也可直接接收 OpenCV BGR 影像，使用 `process_image(frame)` 自動定位、`process_image(frame, roi=(x1, y1, x2, y2))` 固定範圍或 `process_image(frame, roi=None)` 停用。
+
+自動定位依輪廓判斷，傾斜、圓形、多餐盒或其他矩形物體都可能造成漏判或誤判。找不到合適外框時會使用整張圖。這項裁切不會校正透視或拍攝距離。
 
 在 `src/config.py` 集中管理模型、圖片、資料集與偵測參數。
 
