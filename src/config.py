@@ -7,7 +7,7 @@ REFERENCE_DIR = PROJECT_ROOT / "datasets" / "real_bento_test"
 DATA_CONFIG = PROJECT_ROOT / "configs" / "data.yaml"
 RUNS_DIR = PROJECT_ROOT / "runs"
 WEIGHTS_DIR = PROJECT_ROOT / "weights"
-DEFAULT_IMAGE = PROJECT_ROOT / "img" / "img.png"
+DEFAULT_IMAGE = PROJECT_ROOT / "img" / "test2.jpg"
 
 TRAIN_MODEL = WEIGHTS_DIR / "yolo11n.pt"
 YOLO_MODEL = WEIGHTS_DIR / "bento_v9.pt"
