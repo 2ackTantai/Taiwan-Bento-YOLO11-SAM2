@@ -6,7 +6,8 @@ from pathlib import Path
 import torch
 from ultralytics import YOLO
 
-from .config import CONF_THRESHOLD, IMGSZ, IOU_THRESHOLD, YOLO_MODEL as WEIGHTS_PATH
+from .config import (CLASS_THRESHOLDS, CONF_THRESHOLD, INFERENCE_IMGSZ,
+                     IOU_THRESHOLD, YOLO_MODEL as WEIGHTS_PATH)
 
 
 @cache
@@ -16,7 +17,7 @@ def get_model() -> YOLO:
     return YOLO(str(WEIGHTS_PATH))
 
 
-def detect_foods(image, *, conf=CONF_THRESHOLD, iou=IOU_THRESHOLD) -> list[dict]:
+def detect_foods(image, *, conf=None, iou=IOU_THRESHOLD, imgsz=INFERENCE_IMGSZ) -> list[dict]:
     """每個食物回傳一筆資料，包含 label（名稱）、conf（信心度）和 bbox（框座標）。"""
     if image is None:
         raise ValueError("未提供有效圖片")
@@ -25,9 +26,9 @@ def detect_foods(image, *, conf=CONF_THRESHOLD, iou=IOU_THRESHOLD) -> list[dict]
 
     results = get_model().predict(
         source=image,
-        conf=conf,
+        conf=min(CLASS_THRESHOLDS.values()) if conf is None else conf,
         iou=iou,
-        imgsz=IMGSZ,
+        imgsz=imgsz,
         device=0 if torch.cuda.is_available() else "cpu",
         save=False,
         verbose=False,
@@ -41,16 +42,19 @@ def detect_foods(image, *, conf=CONF_THRESHOLD, iou=IOU_THRESHOLD) -> list[dict]
     # 每個框代表一個偵測目標。沒有框時，迴圈會跳過並回傳空清單。
     detections = []
     # 整批取回座標、信心度與類別，避免逐框同步 GPU。
-    for x1, y1, x2, y2, conf, cls in boxes.data.cpu().tolist():
+    for x1, y1, x2, y2, score, cls in boxes.data.cpu().tolist():
         class_id = int(cls)
         label = results[0].names.get(class_id, str(class_id))
         if label == "soy_tofu":
             continue
         if label == "seafood":
             label = "meat"
+        threshold = CLASS_THRESHOLDS.get(label, CONF_THRESHOLD) if conf is None else conf
+        if score < threshold:
+            continue
         detections.append({
             "label": label,
-            "conf": conf,
+            "conf": score,
             "bbox": [x1, y1, x2, y2],
         })
 

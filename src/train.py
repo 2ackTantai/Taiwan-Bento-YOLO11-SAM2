@@ -1,3 +1,4 @@
+import argparse
 from pathlib import Path
 
 import torch
@@ -8,7 +9,7 @@ if not __package__:
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.config import CLEAN_DATASET_DIR, EXPECTED_NAMES, IMGSZ, RUNS_DIR, TRAIN_MODEL
+from src.config import CLEAN_DATASET_DIR, EXPECTED_NAMES, IMGSZ, RUNS_DIR, SUPPLEMENT_DIR, TRAIN_MODEL
 from src.dataset import prepare_data_yaml
 
 
@@ -59,7 +60,7 @@ RUN_TEST_VAL = True
 
 
 # 四種類別設定，meat 包含海鮮。
-def check_training_dataset(dataset_dir: Path) -> None:
+def check_training_dataset(dataset_dir: Path, *, supplemental=False) -> None:
     """檢查訓練圖片及標註，並統計各類別數量。"""
 
     image_dir = dataset_dir / "train" / "images"
@@ -148,6 +149,7 @@ def check_training_dataset(dataset_dir: Path) -> None:
                 or not 0 <= y <= 1
                 or not 0 < w <= 1
                 or not 0 < h <= 1
+                or (supplemental and min(x-w/2, y-h/2, 1-x-w/2, 1-y-h/2) < -1e-6)
             ):
 
                 invalid_labels.append(
@@ -217,6 +219,9 @@ def check_training_dataset(dataset_dir: Path) -> None:
         for filename in orphan_labels[:10]:
             print(filename)
 
+    if supplemental and (missing_labels or orphan_labels):
+        raise ValueError("補充訓練圖片與標註必須一一對應")
+
     if invalid_labels:
 
         print("\n錯誤標註範例：")
@@ -229,7 +234,7 @@ def check_training_dataset(dataset_dir: Path) -> None:
     if total_objects == 0:
         raise ValueError("訓練集沒有有效標註")
 
-    if class_counts[3] == 0:
+    if not supplemental and class_counts[3] == 0:
         raise ValueError("訓練資料集內沒有蛋類標註")
 
     print("\n資料集格式檢查完成！")
@@ -279,6 +284,11 @@ def print_per_class_metrics(
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--supplement", action="store_true", help="加入額外蛋類及餐後照片")
+    args = parser.parse_args()
+    extra = SUPPLEMENT_DIR if args.supplement else None
+    run_name = f"{RUN_NAME}_supplement" if extra else RUN_NAME
 
     # ================= 確認資料集 =================
 
@@ -289,7 +299,9 @@ def main():
             f"找不到資料集資料夾：{dataset_path.resolve()}"
         )
 
-    yaml_path = prepare_data_yaml(dataset_path)
+    if extra:
+        check_training_dataset(extra, supplemental=True)
+    yaml_path = prepare_data_yaml(dataset_path, supplement=extra)
 
     # 檢查新增蛋類後的訓練資料集
     check_training_dataset(dataset_path)
@@ -325,7 +337,7 @@ def main():
     print(f"資料集位置：{dataset_path}")
     print(f"設定檔位置：{yaml_path}")
     print(f"模型權重：{MODEL_WEIGHTS}")
-    print(f"訓練名稱：{RUN_NAME}")
+    print(f"訓練名稱：{run_name}")
     print(f"最大訓練輪數：{EPOCHS}")
     print(f"Early Stopping：{PATIENCE}")
     print(f"圖片大小：{IMGSZ} x {IMGSZ}")
@@ -416,7 +428,7 @@ def main():
 
         # 輸出資料夾
         project=PROJECT_DIR,
-        name=RUN_NAME,
+        name=run_name,
         exist_ok=False,
     )
 

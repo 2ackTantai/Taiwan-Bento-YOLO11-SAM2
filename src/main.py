@@ -12,7 +12,8 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     __package__ = "src"
 
-from .config import DEFAULT_IMAGE
+from .config import DEFAULT_IMAGE, EXPECTED_NAMES
+from .quality import check_quality, print_quality
 from .sam2_segment import SAM2Segmenter
 from .tray_roi import find_tray, restore_coordinates
 from .visualization import print_results, show_results
@@ -47,10 +48,29 @@ def process_image(image, *, roi="auto"):
     return restore_coordinates(items, image, roi) if roi is not None else items
 
 
+def analyze_image(image, *, roi="auto", expected=EXPECTED_NAMES):
+    """Return diagnostic detections and quality-gated areas in original pixels."""
+    if roi == "auto":
+        roi = find_tray(image)
+        tray_status = "auto" if roi else "missing"
+    else:
+        tray_status = "manual" if roi else "disabled"
+    items = process_image(image, roi=roi)
+    frame = image
+    if roi:
+        x, y, right, bottom = roi
+        frame = image[y:bottom, x:right]
+    report = check_quality(frame, items, tray_status, expected)
+    report["roi"] = roi
+    return items, report
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("images", nargs="*", type=Path, default=[DEFAULT_IMAGE])
     parser.add_argument("--no-gui", action="store_true", help="只印出結果，略過繪圖和視窗")
+    parser.add_argument("--expected", nargs="+", choices=EXPECTED_NAMES, default=EXPECTED_NAMES,
+                        help="預期存在的食物類別，缺少時需要人工確認")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--no-roi", action="store_true", help="略過餐盒定位，使用整張圖片")
     mode.add_argument("--roi", nargs=4, type=int, metavar=("X1", "Y1", "X2", "Y2"),
@@ -64,24 +84,22 @@ def main():
         if image is None:
             raise ValueError(f"無法讀取圖片：{path}")
 
-        roi = None
-        if args.roi:
-            roi = tuple(args.roi)
-        elif not args.no_roi:
-            roi = find_tray(image)
-        if roi:
-            print(f"餐盒 ROI（左上、右下）：{roi}")
-        elif not args.no_roi:
-            print("找不到可靠的餐盒外框，使用整張圖片")
+        mode_roi = None if args.no_roi else tuple(args.roi) if args.roi else "auto"
         try:
-            items = process_image(image, roi=roi)
+            items, report = analyze_image(image, roi=mode_roi, expected=args.expected)
         except ValueError as exc:
             parser.error(f"{path.name}：{exc}")
+        roi = report["roi"]
+        if roi:
+            print(f"餐盒 ROI（左上、右下）：{roi}")
         print(f"圖片：{path.name}，偵測到 {len(items)} 個目標")
         if items:
+            if report["auto_areas"] is None:
+                print("以下面積僅供人工檢查。")
             print_results(items, resolve_overlap=RESOLVE_OVERLAP)
         else:
             print("未偵測到食物")
+        print_quality(report)
         if not args.no_gui:
             if roi:
                 x, y, right, bottom = roi

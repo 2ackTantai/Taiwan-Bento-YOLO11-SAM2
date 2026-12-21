@@ -5,7 +5,7 @@ import yaml
 from .config import DATA_CONFIG, EXPECTED_NAMES
 
 
-def prepare_data_yaml(dataset_dir: Path) -> Path:
+def prepare_data_yaml(dataset_dir: Path, *, supplement: Path | None = None) -> Path:
     """讀取原始 YAML，並重新設定資料集路徑。"""
 
     src_yaml = dataset_dir / "data.yaml"
@@ -82,6 +82,12 @@ def prepare_data_yaml(dataset_dir: Path) -> Path:
 
     # 輸出修正後的 YAML
     resolved_yaml = root_abs / "resolved_data.yaml"
+    if supplement is not None:
+        extra = supplement.resolve() / "train" / "images"
+        if not extra.is_dir() or extra.samefile(train_candidate):
+            raise ValueError(f"Invalid supplemental training directory: {extra}")
+        data["train"] = [train_candidate.as_posix(), extra.as_posix()]
+        resolved_yaml = supplement / "resolved_data.yaml"
 
     with open(resolved_yaml, "w", encoding="utf-8") as f:
         yaml.safe_dump(

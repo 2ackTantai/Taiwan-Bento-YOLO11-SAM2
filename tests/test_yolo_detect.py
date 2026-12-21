@@ -11,13 +11,25 @@ import torch
 if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.config import CONF_THRESHOLD, IOU_THRESHOLD
+from src.config import CLASS_THRESHOLDS, IOU_THRESHOLD
 from src.sam2_segment import COLORS, resize_for_display
 from src.yolo_detect import detect_foods
 from tests.preview import launch, preview
 
 
 class YoloTests(unittest.TestCase):
+    @patch("src.yolo_detect.CLASS_THRESHOLDS", {"egg": 0.2, "vegetable": 0.4})
+    @patch("src.yolo_detect.get_model")
+    def test_class_thresholds_and_manual_override(self, get_model):
+        boxes = torch.tensor([[1, 2, 8, 9, 0.3, 0], [0, 0, 5, 5, 0.3, 1]])
+        predict = get_model.return_value.predict
+        predict.return_value = [SimpleNamespace(boxes=SimpleNamespace(data=boxes),
+                                                names={0: "egg", 1: "vegetable"})]
+        image = np.zeros((10, 10, 3), dtype=np.uint8)
+        self.assertEqual([item["label"] for item in detect_foods(image)], ["egg"])
+        self.assertEqual(predict.call_args.kwargs["conf"], 0.2)
+        self.assertEqual(len(detect_foods(image, conf=0.25)), 2)
+
     @patch("src.yolo_detect.get_model")
     def test_detection_format_and_labels(self, get_model):
         rows = torch.tensor([[1, 2, 8, 9, 0.75, 0], [0, 0, 5, 5, 0.5, 1]])
@@ -35,8 +47,9 @@ class YoloTests(unittest.TestCase):
 
 def run_demo(image, args):
     def render(conf, iou):
-        detections = detect_foods(image, conf=conf / 100, iou=iou / 100)
-        print(f"YOLO conf={conf}% IoU={iou}% | {len(detections)} 個目標")
+        override = conf / 100 if conf else None
+        detections = detect_foods(image, conf=override, iou=iou / 100)
+        print(f"YOLO conf={override or CLASS_THRESHOLDS} IoU={iou}% | {len(detections)} 個目標")
         canvas = resize_for_display(image, max_h=660)
         sx = canvas.shape[1] / image.shape[1]
         sy = canvas.shape[0] / image.shape[0]
@@ -54,7 +67,7 @@ def run_demo(image, args):
                             ink, thickness, cv2.LINE_AA)
         return canvas
 
-    preview("YOLO11", [("Confidence %", round(CONF_THRESHOLD * 100), 100),
+    preview("YOLO11", [("Confidence % (0 = per class)", 0, 100),
                        ("IoU %", round(IOU_THRESHOLD * 100), 100)], render, args.no_gui)
 
 

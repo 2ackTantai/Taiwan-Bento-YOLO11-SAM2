@@ -26,12 +26,38 @@ For before-and-after comparisons, keep the camera distance, angle, and tray posi
 
 Model paths, the default image, and detection thresholds are in [src/config.py](src/config.py). Inference uses `weights/bento_v9.pt` and `weights/sam2.1_t.pt`.
 
+## Quality checks
+
+Both `PASS` and `WARNING` release areas for downstream comparisons. Same-class overlap counts once and triggers a warning. For each raw mask, overlap with other classes below 15% is acceptable, 15–35% triggers a warning, and more than 35% requires `REVIEW`.
+
+Up to two detections within 0.05 above their class thresholds trigger a warning. More require review. Image quality issues, missing expected classes, invalid masks and low SAM2 scores still block automatic use. These thresholds are heuristics and need validation on your camera setup.
+
+All four classes are expected by default. For a known menu, specify the expected classes after the image path.
+
+```sh
+python -m src.main img/img.png --no-gui --expected rice_staple meat vegetable
+```
+
+`src.main.analyze_image(frame)` returns `(items, report)`. Use `report["auto_areas"]` for downstream comparisons. It is `None` on review, including when tray detection fails or is disabled. Diagnostic masks remain available in `items`. A missing detection alone cannot establish that a portion was eaten.
+
+## V9 threshold search
+
+Run `python -m src.tune_v9` on the cleaned validation split. The sweep tests 512, 640 and 768 pixels, NMS IoU of 0.35, 0.45 and 0.60, and confidence from 0.05 to 0.90 in 0.05 steps. Each class gets its own F1 optimum. Mean class F1 selects the size and NMS setting. Predictions match same-class labels one-to-one at box IoU of at least 0.50.
+
+Results go to `outputs/v9_tuning/`. The sweep leaves configuration and test data unchanged.
+
+- `grid.csv` lists class and pooled metrics. Each size and NMS pair shares a timed prediction pass at 0.05 confidence.
+- `comparison.csv` measures the original and selected profiles in separate passes. Timing covers single-image YOLO prediction through box transfer to CPU, excluding disk I/O, tray cropping and SAM2.
+- `best.json` records the selected thresholds. Validate on held-out photos before deployment.
+
+Run `python -m src.tune_v9 --test` to compare the original and configured profiles on the clean test split. It prints metrics without tuning or writing files.
+
 ## Interactive previews
 
 | Command | Controls |
 | --- | --- |
 | `python tests/test_tray_roi.py` | Adjust minimum area, rectangularity, and crop margin. |
-| `python tests/test_yolo_detect.py` | Adjust confidence and IoU thresholds. |
+| `python tests/test_yolo_detect.py` | Set confidence to zero for class defaults or override all classes. Adjust NMS IoU. |
 | `python tests/test_sam2_segment.py` | Drag a box, press Enter to confirm, then Esc to segment. Toggle overlap removal or press R to reselect. |
 
 Append an image path to preview a different photo. Press Q or Esc to close the results. Slider changes apply only to the current session.
@@ -60,6 +86,19 @@ python -m src.evaluate --weights path/to/best.pt
 ```
 
 Training starts from `weights/yolo11n.pt` and evaluates the best checkpoint. Standalone evaluation defaults to V9. Use `--reference` for a spot check on `datasets/real_bento_test/` and the full test split for model comparisons.
+
+### Supplemental training photos
+
+Keep all photos from one meal or video in the same split. Use only new training sessions for the following commands. The importer checks exact file duplicates but cannot identify every crop or adjacent frame.
+
+```sh
+python -m src.label_leftovers after01.jpg after02.jpg
+python -m src.train --supplement
+```
+
+Press a class ID (0–3), drag a box around each visible portion and press Enter. Use U to undo, S to save, E to confirm an empty tray, or Esc to skip. Include small remnants, partially eaten eggs and empty trays under the same camera setup. Save the original meal photos separately for pairing.
+
+The optional training run adds `datasets/bento_supplement/train/{images,labels}` to the clean training split. Validation and test paths stay unchanged. Small boxes alone do not establish that a meal was partially eaten.
 
 ## NCNN export
 
