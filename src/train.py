@@ -296,13 +296,16 @@ def main():
     """準備資料、訓練模型並評估結果。加上 --supplement 可使用補充照片。"""
     parser = argparse.ArgumentParser()
     parser.add_argument("--supplement", action="store_true", help="加入額外蛋類及餐後照片")
+    parser.add_argument("--root", type=Path, default=CLEAN_DATASET_DIR, help="訓練用的資料集")
+    parser.add_argument("--name", default=RUN_NAME, help="這次訓練的名稱")
+    parser.add_argument("--project", type=Path, default=Path(PROJECT_DIR), help="訓練結果的存放位置")
     args = parser.parse_args()
     extra = SUPPLEMENT_DIR if args.supplement else None
-    run_name = f"{RUN_NAME}_supplement" if extra else RUN_NAME
+    run_name = f"{args.name}_supplement" if extra else args.name
 
     # ================= 確認資料集 =================
 
-    dataset_path = CLEAN_DATASET_DIR
+    dataset_path = args.root
 
     if not dataset_path.is_dir():
         raise FileNotFoundError(
@@ -437,7 +440,7 @@ def main():
         verbose=True,
 
         # 輸出資料夾
-        project=PROJECT_DIR,
+        project=str(args.project.resolve()),
         name=run_name,
         exist_ok=False,
     )

@@ -85,7 +85,7 @@ python -m src.evaluate
 python -m src.evaluate --weights path/to/best.pt
 ```
 
-Training starts from `weights/yolo11n.pt` and evaluates the best checkpoint. Standalone evaluation defaults to V9. Use `--reference` for a spot check on `datasets/real_bento_test/` and the full test split for model comparisons.
+Use `--root`, `--name` and `--project` with `src.train` to train on another cleaned dataset without replacing earlier runs. Training starts from `weights/yolo11n.pt` and evaluates the best checkpoint. Standalone evaluation defaults to V9. Use `--reference` for a spot check on `datasets/real_bento_test/` and the full test split for model comparisons.
 
 ### Preparing the dataset
 
