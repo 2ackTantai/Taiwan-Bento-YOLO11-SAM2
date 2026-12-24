@@ -66,7 +66,7 @@ python -m src.label_leftovers --split test meal90.jpg meal91.jpg
 
 ## 還缺的資料
 
-`bento_clean` 已在 zack 的電腦上找到並完成量測，目前只缺上表的補拍照片。用同一份資料原樣重新訓練，沒有理由預期這三個錯誤會消失。
+訓練 V9 的 `bento_clean` 已找到並完成量測，目前只缺上表的補拍照片。用同一份資料原樣重新訓練，沒有理由預期這三個錯誤會消失。
 
 ## 判斷是否修好
 
