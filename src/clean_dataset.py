@@ -262,7 +262,7 @@ def report_problems(samples):
             print(f"警告：範例圖 {names[0]} 出現在訓練集：{copies[0]}")
 
 
-def build(source, output, extras, overrides):
+def build(source, output, extras, overrides, extra_sets=()):
     """讀取合併後的資料、套用修正、排除跨分組重複，再寫出清理版。"""
     if output.exists():
         raise FileExistsError(f"輸出資料夾已存在，請先改名或移走：{output}")
@@ -270,6 +270,10 @@ def build(source, output, extras, overrides):
     for extra in extras:
         # 額外照片只加入訓練集，驗證與測試的題目維持不變。
         samples += load_folder(extra, "train")
+    for extra in extra_sets:
+        # 已分好組的補充照片保留原本的分組，讓驗證與測試也涵蓋新的食物。
+        samples += [s for split in SPLIT_PRIORITY if split_dir(extra, split).is_dir()
+                    for s in load_folder(split_dir(extra, split), split)]
     if len({(s.split, s.image.stem) for s in samples}) != len(samples):
         raise ValueError("額外照片與原資料集的檔名重複")
     print("清理前")
@@ -306,11 +310,13 @@ def main():
     parser.add_argument("--root", type=Path, default=CLEAN_DATASET_DIR, help="清理版資料集")
     parser.add_argument("--extra-train", type=Path, nargs="*", default=[],
                         help="只加入訓練集的資料夾，例如 egg_dataset_filtered")
+    parser.add_argument("--extra", type=Path, nargs="*", default=[],
+                        help="已分成 train、valid、test 的補充資料集")
     parser.add_argument("--overrides", type=Path, default=CLEAN_OVERRIDES)
     parser.add_argument("--manifest", type=Path, default=CLEAN_MANIFEST)
     args = parser.parse_args()
     if args.command == "build":
-        build(args.source, args.root, args.extra_train, args.overrides)
+        build(args.source, args.root, args.extra_train, args.overrides, args.extra)
     elif args.command == "audit":
         samples = load_dataset(args.root)
         print_counts(samples)

@@ -98,7 +98,7 @@ python -m src.clean_dataset manifest
 python -m src.clean_dataset verify
 ```
 
-Omit `--extra-train` if you have no filtered egg photos. Review those photos first, since they join the training split.
+Omit `--extra-train` if you have no filtered egg photos. Use `--extra` for a folder already divided into `train/`, `valid/` and `test/`. Review those photos first, since they join the training split.
 
 `build` keeps each source photo in one split (test first, then valid, then train), removes repeated boxes and stops on malformed labels. It finds copies by Roboflow source name and image similarity, so check flipped or re-cropped copies by hand. Boxes labelled as two classes are reported but not changed. Record manual fixes in `configs/clean_overrides.csv`:
 

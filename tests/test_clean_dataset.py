@@ -88,6 +88,14 @@ class CleanDatasetTests(unittest.TestCase):
         self.assertEqual(self.names("train"), {"a", "egg_1"})
         self.assertEqual(self.names("valid"), {"c"})
 
+    def test_extra_sets_keep_their_own_splits(self):
+        add(self.dir, "more/train", "t", EGG, 7)
+        add(self.dir, "more/test", "u", EGG, 8)
+        with contextlib.redirect_stdout(io.StringIO()):
+            cd.build(self.source, self.out, [], self.overrides, [self.dir / "more"])
+        self.assertIn("t", self.names("train"))
+        self.assertIn("u", self.names("test"))
+
     def test_bad_labels_stop_the_build(self):
         (self.source / "train/labels/a.txt").write_text("3 0.95 0.5 0.2 0.2\n")
         with self.assertRaises(ValueError):
