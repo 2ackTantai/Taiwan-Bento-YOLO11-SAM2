@@ -64,9 +64,36 @@ python -m src.label_leftovers meal01.jpg meal02.jpg
 python -m src.label_leftovers --split test meal90.jpg meal91.jpg
 ```
 
+## 可用的網路資料集
+
+無法補拍時，先用下列資料集。圖片總數和授權取自 2026-12-24 查到的 Roboflow Universe 頁面。頁面沒有列出各類別數量，下載後才知道有多少張滷蛋和深色米飯。
+
+| 資料集 | 圖片總數 | 需要的類別 | 授權 |
+| --- | --- | --- | --- |
+| [Chinese food（project-35bif）](https://universe.roboflow.com/project-35bif/chinese-food-v71wa) | 2,382 | Braised egg | CC BY 4.0 |
+| [food detection（Angie Tseng）](https://universe.roboflow.com/angie-tseng-onjl3/food-detection-dhith) | 1,596 | black glutinous rice、boiled egg | CC BY 4.0 |
+| [food instance segmentation v1.0（NCKU）](https://universe.roboflow.com/ncku-eofym/food-instance-segmentation-v1.0) | 約 1,410 | black rice | 頁面未顯示，下載前要確認 |
+
+CC BY 4.0 要求標示作者。匯入工具會把每張照片的來源寫進 `sources.csv`。
+
+以 YOLOv11 格式下載並解壓縮後執行：
+
+```sh
+python -m src.import_photos path/to/chinese-food path/to/food-detection --dry-run
+python -m src.import_photos path/to/chinese-food path/to/food-detection
+python -m src.train --supplement
+```
+
+工具只匯入含有滷蛋、水煮蛋或深色米飯的照片，約兩成留作評分，並略過 `bento_clean` 已有的照片。類別對應在 `configs/import_classes.yaml`。
+
+限制：
+
+- 這些照片的相機、光線和便當盒與實際使用環境不同，改善幅度要量測才知道。
+- 滷蛋和水煮蛋是否切半、深色米飯是否包含紫米飯，要看過照片才能確認。
+
 ## 還缺的資料
 
-訓練 V9 的 `bento_clean` 已找到並完成量測，目前只缺上表的補拍照片。用同一份資料原樣重新訓練，沒有理由預期這三個錯誤會消失。
+訓練 V9 的 `bento_clean` 已找到並完成量測，目前缺的是上述蛋與深色米飯照片。用同一份資料原樣重新訓練，沒有理由預期這三個錯誤會消失。
 
 ## 判斷是否修好
 

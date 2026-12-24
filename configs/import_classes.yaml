@@ -1,0 +1,100 @@
+# 網路資料集的類別名稱對應到本專案的四個類別。比對時不分大小寫，底線和連字號視為空格。
+# 南瓜、地瓜、玉米屬於全榖雜糧類，所以歸在 rice_staple。
+rice_staple:
+  - rice
+  - black rice
+  - black glutinous rice
+  - brown rice
+  - purple rice
+  - fried rice
+  - fried noodles
+  - fried rice noodles
+  - bean noodles
+  - corn
+  - corns
+  - pumpkin
+  - sweet potato
+  - triangle hash brown
+meat:
+  - shrimp
+  - salmon
+  - sausage
+  - chicken
+  - chicken breast
+  - chicken leg
+  - chicken nuggets
+  - chinese sausage
+  - duck
+  - braised duck
+  - braised fish
+  - braised meat
+  - braised pork belly
+  - black pepper beef tenderloin
+  - f chicken legs
+  - fried chicken
+  - fried pork blood
+  - fried ribs
+  - kung pao chicken
+  - pan fried pork
+  - pork chop
+  - shred chicken
+  - shredded meat
+  - shrimp roll
+  - small fish
+  - stewed pork
+  - sweet and sour pork ribs
+vegetable:
+  - tomato
+  - carrot
+  - cucumber
+  - cabbage
+  - baby corn
+  - bean sprout
+  - bok choy
+  - brocoli
+  - dark green leaf vegetable
+  - green bean
+  - green pepper
+  - okra
+  - zucchini
+  - asparagus
+  - chinese cabbage
+  - cold cucumber
+  - fried eggplant
+  - fried green beans
+  - fried green pepper
+  - fried sliced bamboo
+  - fried string beans
+  - fried sweet potato leaves
+  - friend chinese bok choy
+  - kelp
+  - loofah
+  - mung bean sprouts
+  - stir fried cucumber balls
+  - stir fried sweet and spicy leek flowers
+  - water spinach
+egg:
+  - braised egg
+  - boiled egg
+  - fried egg
+  - fried eggs
+  - scrambled eggs
+  - steamed egg
+  - steamed eggs in three color
+# 豆製品不列入辨識，只移除這些框。
+ignore:
+  - fried tofu
+  - oily tofu
+  - sesame tofu
+# 多種食物混在同一個框，無法歸到單一類別，整張照片都不使用。
+exclude_image:
+  - bitter melon with salted egg
+  - carrot eggs
+  - eggplant bean bread
+  - curry
+  - fried dumplings
+  - hakka stir fry
+  - potato and egg salad
+  - scrambled eggs with tomatoes
+  - stir fried dried beans with seaweed
+  - stir fried dried fish with dried tofu
