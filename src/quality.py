@@ -3,7 +3,7 @@
 import cv2
 import numpy as np
 
-from .config import (BRIGHTNESS_RANGE, CLASS_THRESHOLDS, EXPECTED_NAMES,
+from .config import (BRIGHTNESS_RANGE, CLASS_THRESHOLDS, DEFAULT_EXPECTED, EXPECTED_NAMES,
                      MAX_BORDERLINE_DETECTIONS, MAX_CROSS_OVERLAP, MIN_SAM_SCORE,
                      MIN_SHARPNESS, REVIEW_CONF_MARGIN, WARN_CROSS_OVERLAP)
 from .sam2_segment import summarize_areas
@@ -27,7 +27,7 @@ def image_quality(frame):
     return dict(brightness=brightness, sharpness=sharpness, issues=issues)
 
 
-def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
+def check_quality(frame, items, tray_status, expected=DEFAULT_EXPECTED):
     """用去重前的遮罩找出重疊，再決定能否使用去重後的面積。"""
     image = image_quality(frame)
     issues = {label: [] for label in EXPECTED_NAMES}
@@ -85,8 +85,8 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
             reasons.append(tag + "分割分數偏低或缺失")
 
     # 只要有一項需要人工確認，就優先顯示 REVIEW。只有警告時仍可使用面積。
-    review = (not items or image["issues"] or tray_status not in ("auto", "manual")
-              or any(issues.values()))
+    # 餐盒定位只決定裁切範圍。圓盤等容器可以直接使用整張圖片。
+    review = not items or image["issues"] or any(issues.values())
     status = "WARNING" if any(warnings.values()) else "PASS"
     # PASS 和 WARNING 都會回傳各類面積。REVIEW 仍保留檢查結果，但不提供自動計算用的面積。
     return dict(status="REVIEW" if review else status, image=image, tray=tray_status,
@@ -97,15 +97,15 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
 
 def print_quality(report):
     """逐類列出警告和需要人工檢查的原因，編號對應畫面中的食物框。"""
-    tray = {"auto": "正常", "manual": "手動指定", "missing": "找不到可靠外框",
-            "disabled": "已停用，需確認範圍"}
+    tray = {"auto": "自動裁切餐盒", "manual": "手動指定範圍",
+            "missing": "整張圖片（未自動裁切）", "disabled": "整張圖片（已停用裁切）"}
     print("\n========== 辨識品質分析 ==========")
     print("圖片品質：" + ("、".join(report["image"]["issues"]) or "正常"))
-    print("餐盒定位：" + tray[report["tray"]])
+    print("辨識範圍：" + tray[report["tray"]])
     print("\n食物類別       辨識狀態")
     print("-" * 40)
     for label, reasons in report["issues"].items():
-        status = "正常" if label in report["detected"] else "未指定且未偵測到"
+        status = "正常" if label in report["detected"] else "未偵測到（非必需）"
         if reasons:
             status = "需要確認：" + "、".join(reasons)
         elif report["warnings"][label]:
@@ -115,8 +115,6 @@ def print_quality(report):
     print(f"整體狀態：{report['status']}")
     if report["image"]["issues"]:
         print("建議：請調整光線與對焦後重新拍攝。")
-    if report["tray"] in ("missing", "disabled"):
-        print("建議：請確認餐盒位置或手動指定 ROI。")
     names = dict(zip(EXPECTED_NAMES, ["白飯或主食", "肉類", "蔬菜", "蛋類"]))
     flagged = [names[label] for label, reasons in report["issues"].items() if reasons]
     if flagged:

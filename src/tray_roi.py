@@ -4,8 +4,11 @@ import cv2
 import numpy as np
 
 
-def find_tray(image, *, min_area=0.18, rectangularity=0.86, margin=0.05):
-    """從縮圖尋找大型、接近矩形且包含畫面中心的外框，無把握時回傳 None。"""
+def find_tray(image, *, min_area=0.18, rectangularity=0.86, margin=0.05, corners=False):
+    """從縮圖尋找大型、接近矩形且包含畫面中心的外框，無把握時回傳 None。
+
+    corners=True 時改回傳餐盒四個角的原圖座標，不含留邊，餐盒微幅旋轉時也會貼著盒緣。
+    """
     h, w = image.shape[:2]
     if min(h, w) < 16:
         return None
@@ -19,6 +22,7 @@ def find_tray(image, *, min_area=0.18, rectangularity=0.86, margin=0.05):
     kernel = np.ones((5, 5), np.uint8)
     best_area = 0
     result = None
+    best = None
     # 用三種靈敏度找邊緣，降低光線不同時漏掉盒緣的機會。
     for low in (25, 45, 65):
         edges = cv2.Canny(gray, low, 3 * low)
@@ -47,6 +51,9 @@ def find_tray(image, *, min_area=0.18, rectangularity=0.86, margin=0.05):
                 min(h, int(np.ceil((y + bh + dy) * h / sh))),
             )
             best_area = area
+            best = contour
+    if corners:
+        return None if best is None else cv2.boxPoints(cv2.minAreaRect(best)) * (w / sw, h / sh)
     return result if result != (0, 0, w, h) else None
 
 

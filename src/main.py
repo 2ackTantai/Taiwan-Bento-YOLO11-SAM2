@@ -12,7 +12,7 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
     __package__ = "src"
 
-from .config import DEFAULT_IMAGE, EXPECTED_NAMES
+from .config import DEFAULT_EXPECTED, DEFAULT_IMAGE, EXPECTED_NAMES
 from .quality import check_quality, print_quality
 from .sam2_segment import SAM2Segmenter
 from .tray_roi import find_tray, restore_coordinates
@@ -53,7 +53,7 @@ def process_image(image, *, roi="auto"):
     return restore_coordinates(items, image, roi) if roi is not None else items
 
 
-def analyze_image(image, *, roi="auto", expected=EXPECTED_NAMES):
+def analyze_image(image, *, roi="auto", expected=DEFAULT_EXPECTED):
     """回傳每份食物的辨識結果和品質報告。需要人工確認時，auto_areas 會是 None。"""
     if roi == "auto":
         roi = find_tray(image)
@@ -76,7 +76,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("images", nargs="*", type=Path, default=[DEFAULT_IMAGE])
     parser.add_argument("--no-gui", action="store_true", help="只印出結果，略過繪圖和視窗")
-    parser.add_argument("--expected", nargs="+", choices=EXPECTED_NAMES, default=EXPECTED_NAMES,
+    parser.add_argument("--expected", nargs="+", choices=EXPECTED_NAMES, default=DEFAULT_EXPECTED,
                         help="預期存在的食物類別，缺少時需要人工確認")
     # 手動指定裁切範圍和停用裁切只能選一個。
     mode = parser.add_mutually_exclusive_group()

@@ -11,7 +11,7 @@ REFERENCE_DIR = PROJECT_ROOT / "datasets" / "real_bento_test"
 DATA_CONFIG = PROJECT_ROOT / "configs" / "data.yaml"
 RUNS_DIR = PROJECT_ROOT / "runs"
 WEIGHTS_DIR = PROJECT_ROOT / "weights"
-DEFAULT_IMAGE = PROJECT_ROOT / "img" / "img.png"
+DEFAULT_IMAGE = PROJECT_ROOT / "img" / "test2.jpg"
 
 # TRAIN_MODEL 是訓練起點，YOLO_MODEL 負責找食物，SAM2_MODEL 負責描出食物形狀。
 TRAIN_MODEL = WEIGHTS_DIR / "yolo11n.pt"
@@ -26,6 +26,8 @@ CONF_THRESHOLD = 0.25
 IOU_THRESHOLD = 0.35
 # 順序對應標註編號 0 到 3。調換順序會讓編號對到錯的食物。
 EXPECTED_NAMES = ["rice_staple", "meat", "vegetable", "egg"]
+# 預設只檢查這三類是否缺少。蛋仍會正常辨識，有偵測到才檢查品質。
+DEFAULT_EXPECTED = ("rice_staple", "meat", "vegetable")
 
 # 以下是 V9 在驗證集選出的辨識設定。調整這裡不會改變訓練尺寸。
 INFERENCE_IMGSZ = 640

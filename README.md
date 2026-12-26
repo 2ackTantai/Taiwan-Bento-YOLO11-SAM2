@@ -32,13 +32,49 @@ Both `PASS` and `WARNING` release areas for downstream comparisons. Same-class o
 
 Up to two detections within 0.05 above their class thresholds trigger a warning. More require review. Image quality issues, missing expected classes, invalid masks and low SAM2 scores still block automatic use. These thresholds are heuristics and need validation on your camera setup.
 
-All four classes are expected by default. For a known menu, specify the expected classes after the image path.
+The default menu expects staples, meat and vegetables. Eggs are optional and are still measured when detected. To require eggs as well, specify the full menu.
 
 ```sh
-python -m src.main img/img.png --no-gui --expected rice_staple meat vegetable
+python -m src.main img/img.png --no-gui --expected rice_staple meat vegetable egg
 ```
 
-`src.main.analyze_image(frame)` returns `(items, report)`. Use `report["auto_areas"]` for downstream comparisons. It is `None` on review, including when tray detection fails or is disabled. Diagnostic masks remain available in `items`. A missing detection alone cannot establish that a portion was eaten.
+`src.main.analyze_image(frame)` returns `(items, report)`. Use `report["auto_areas"]` for downstream comparisons. It is `None` on review. Missing or disabled tray detection uses the full image without a quality penalty. Diagnostic masks remain available in `items`. A missing detection alone cannot establish that a portion was eaten.
+
+## Before-and-after comparison
+
+```sh
+python -m src.compare before.jpg after.jpg
+python -m src.compare before.jpg after.jpg --pick
+python -m src.compare before.jpg after.jpg --model path/to/best.pt
+```
+
+This reports the visible area of each food class left after the meal:
+
+```text
+remaining % = (after food area / after tray area) / (before food area / before tray area) x 100
+```
+
+Dividing by the tray area cancels differences in camera distance, so both photos must show the same tray.
+
+| Mode | Use it when | Corrects |
+| --- | --- | --- |
+| Default | The tray is rectangular and shot from directly above | Distance and small rotations |
+| `--pick` | The default frame is wrong or the photo is tilted. Click the four tray corners in each photo | Distance, rotation and tilt |
+| `--before-corners` and `--after-corners` | Same as `--pick`, with coordinates given as `X1 Y1 X2 Y2 X3 Y3 X4 Y4` | Distance, rotation and tilt |
+| `--fixed-camera` | The camera never moved, or the container is round | Nothing |
+
+Check that the yellow frame follows the same tray edge in both halves of the saved image. If the detector picks the outer rim in one photo and an inner edge in the other, every percentage is wrong.
+
+Assumptions and limits:
+
+- Area is not weight. Thickness is unknown, so food eaten from the top of a pile can still show 100%.
+- Food hidden under other food is not counted in either photo.
+- Tray corners are treated as one flat plane. Food well below or above the rim is slightly mis-scaled when the camera distance changes.
+- A class found before but not after is left blank, because the detector may have missed it. After checking the photo, add `--eaten meat` to count it as 0%.
+- Results from a photo marked `REVIEW` are printed for reference only. Values above 110% also need review.
+- Detection thresholds were tuned for V9. Tune them again before relying on another model.
+
+The annotated image and a JSON report are saved in `outputs/compare/`. Use `--expected` to list the foods in the original meal.
 
 ## V9 threshold search
 

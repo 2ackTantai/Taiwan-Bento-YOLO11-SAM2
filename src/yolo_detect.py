@@ -18,6 +18,16 @@ def get_model() -> YOLO:
     return YOLO(str(WEIGHTS_PATH))
 
 
+def set_model(path):
+    """改用另一個 YOLO 權重，之後的偵測都會使用它。"""
+    global WEIGHTS_PATH
+    path = Path(path)
+    if not path.is_file():
+        raise FileNotFoundError(f"找不到模型：{path}")
+    WEIGHTS_PATH = path
+    get_model.cache_clear()
+
+
 def detect_foods(image, *, conf=None, iou=IOU_THRESHOLD, imgsz=INFERENCE_IMGSZ) -> list[dict]:
     """每個食物回傳一筆資料，包含 label（名稱）、conf（信心度）和 bbox（框座標）。"""
     if image is None:

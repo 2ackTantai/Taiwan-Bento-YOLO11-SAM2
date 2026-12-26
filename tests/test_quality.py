@@ -56,7 +56,7 @@ class QualityTests(unittest.TestCase):
     def test_warning_cannot_override_blockers(self):
         egg = dict(self.egg, conf=0.17)
         for count, tray, status in [(1, "auto", "WARNING"), (2, "auto", "WARNING"),
-                                    (3, "auto", "REVIEW"), (1, "missing", "REVIEW")]:
+                                    (3, "auto", "REVIEW"), (1, "missing", "WARNING")]:
             report = check_quality(self.frame, [egg]*count, tray, ["egg"])
             self.assertEqual(report["status"], status)
             self.assertEqual(report["auto_areas"] is None, status == "REVIEW")
@@ -71,12 +71,24 @@ class QualityTests(unittest.TestCase):
 
     @patch("src.main.process_image")
     @patch("src.main.find_tray", return_value=None)
-    def test_unsafe_frames_block_automatic_areas(self, find, process):
-        process.return_value = [self.egg]
+    def test_full_frame_without_egg_is_valid(self, find, process):
+        items = []
+        for index, label in enumerate(("rice_staple", "meat", "vegetable")):
+            mask = np.roll(self.egg["mask"], index * 15, axis=1)
+            items.append(dict(self.egg, label=label, mask=mask, raw_mask=mask))
+        process.return_value = items
         for mode in ("auto", None):
-            _, report = analyze_image(self.frame, roi=mode, expected=["egg"])
-            self.assertIsNone(report["auto_areas"])
+            _, report = analyze_image(self.frame, roi=mode)
+            self.assertEqual(report["status"], "PASS")
+            self.assertEqual(report["auto_areas"], {"rice_staple": 100, "meat": 100, "vegetable": 100})
         find.assert_called_once()
+        _, report = analyze_image(self.frame, roi=None, expected=["egg"])
+        self.assertEqual(report["status"], "REVIEW")
+        self.assertTrue(report["issues"]["egg"])
+
+    @patch("src.main.process_image")
+    def test_unsafe_frames_block_automatic_areas(self, process):
+        process.return_value = [self.egg]
         for brightness in (0, 128, 255):
             _, report = analyze_image(np.full_like(self.frame, brightness),
                                       roi=(0, 0, 80, 80), expected=["egg"])

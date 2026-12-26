@@ -7,7 +7,7 @@ import torch
 from ultralytics.models.sam import SAM2Predictor
 
 
-from .config import SAM2_MODEL as MODEL_PATH
+from .config import MIN_SAM_SCORE, SAM2_MODEL as MODEL_PATH
 
 SAM_CONF = 0.05  # SAM2 的信心度門檻，與 YOLO 偵測門檻分開設定
 MIN_AREA = 20    # 處理重疊前，少於 20 個像素的遮罩視為雜訊
@@ -68,6 +68,8 @@ class SAM2Segmenter:
                 # 限制每批框數，避免大量全尺寸遮罩同時占用記憶體。
                 for start in range(0, len(valid), 16):
                     self._segment_batch(valid[start:start + 16], image.shape[:2])
+                for item in valid:
+                    self._retry_partial_mask(item, valid)
             finally:
                 # 即使分割失敗也清掉這張圖，避免影響下一張。
                 self.predictor.reset_image()
@@ -98,6 +100,60 @@ class SAM2Segmenter:
                 # 同一個框有多個候選遮罩時，選 SAM2 分數最高的那個。
                 i = int(np.argmax(scores))
             self._store_mask(item, shape, candidates[i], scores[i])
+
+    def _retry_partial_mask(self, item, items):
+        """分數偏低且只圈到小部分時，試著用框內的空白位置找回漏掉的食物。"""
+        # 配菜常有好幾塊。肉類或白飯的框裡容易混入別的食物，先維持原結果。
+        # object 是獨立測試時手動框選的區域。
+        if item["label"] not in ("vegetable", "object"):
+            return
+        score = item["sam_score"]
+        x, y, right, bottom = item["coords"]
+        w, h = right - x, bottom - y
+        area = item["raw_area_px"]
+        if (item["status"] != "ok" or score is None or score >= MIN_SAM_SCORE
+                or area >= 0.5 * w * h):
+            return
+
+        region = np.s_[y:bottom, x:right]
+        original = item["raw_mask"][region] > 0
+        occupied = np.zeros_like(original)
+        for other in items:
+            if other is not item:
+                occupied |= other["raw_mask"][region] > 0
+
+        # 每次用原框加一個提示點。略過已經屬於其他食物的位置。
+        points = []
+        for u, v in [(0.25, 0.5), (0.75, 0.5), (0.5, 0.25), (0.5, 0.75), (0.5, 0.5)]:
+            col, row = int(w * u), int(h * v)
+            if not original[row, col] and not occupied[row, col]:
+                points.append([[x + w * u, y + h * v]])
+        if not points:
+            return
+
+        result = self.predictor(bboxes=[list(item["coords"])] * len(points), points=points)[0]
+        if result.masks is None or result.boxes is None:
+            return
+        scores = result.boxes.conf.detach().cpu().tolist()
+        masks = result.masks.data.detach().cpu().numpy()
+        if len(scores) != len(masks) or masks.shape[1:] != item["raw_mask"].shape:
+            return
+
+        # 只接受保留原本主體、又沒有明顯搶走其他食物的候選遮罩。
+        for i in sorted(range(len(scores)), key=scores.__getitem__, reverse=True):
+            if scores[i] < MIN_SAM_SCORE or scores[i] < score + 0.05:
+                break
+            candidate = masks[i][region] > 0.5
+            if np.count_nonzero(candidate & original) < 0.9 * area:
+                continue
+            added = candidate & ~original
+            gain = np.count_nonzero(added)
+            if (np.count_nonzero(candidate) < 1.1 * area
+                    or np.count_nonzero(added & occupied) > 0.1 * gain):
+                continue
+            item.update(initial_sam_score=score, initial_area_px=area)
+            self._store_mask(item, item["raw_mask"].shape, masks[i], scores[i])
+            break
 
     @staticmethod
     def _store_mask(item, shape, candidate=None, score=None, status="no_mask"):

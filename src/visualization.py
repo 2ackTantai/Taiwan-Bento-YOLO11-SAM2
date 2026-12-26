@@ -74,6 +74,9 @@ def print_results(items, resolve_overlap=True):
     for item in items:
         score = item["sam_score"]
         score_text = f"{score:.3f}" if score is not None else "N/A"
+        if "initial_area_px" in item:
+            print(f"#{item['idx']} SAM2 補點重試 | 分數 {item['initial_sam_score']:.3f} → {score_text}"
+                  f" | 去重前面積 {item['initial_area_px']} → {item['raw_area_px']} px²")
 
         print(
             f"#{item['idx']} {item['label']} | "

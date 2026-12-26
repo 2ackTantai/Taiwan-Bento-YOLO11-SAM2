@@ -19,6 +19,48 @@ from tests.preview import launch, preview
 
 class Sam2Tests(unittest.TestCase):
     @patch("src.sam2_segment.SAM2Predictor")
+    def test_retry_only_accepts_consistent_side_dish_masks(self, predictor):
+        model = SAM2Segmenter(device="cpu")
+        image = np.zeros((10, 10, 3), np.uint8)
+        detection = dict(label="vegetable", conf=0.7, bbox=[0, 0, 10, 10])
+        initial = torch.zeros((1, 10, 10))
+        initial[:, :, :3] = 1
+        larger = initial.clone()
+        larger[:, :, 3:6] = 1
+
+        def prediction(mask, score):
+            return [SimpleNamespace(masks=mask, boxes=SimpleNamespace(conf=torch.tensor([score])))]
+
+        for candidate, score, expected in [(larger, 0.92, 60), (larger, 0.71, 30),
+                                           (larger.flip(2), 0.92, 30)]:
+            with self.subTest(score=score, expected=expected):
+                model.predictor.side_effect = [prediction(initial, 0.7), prediction(candidate, score)]
+                result, = model.segment_foods(image, [detection])
+                self.assertEqual(result["area_px"], expected)
+                self.assertIn("points", model.predictor.call_args.kwargs)
+
+        model.predictor.side_effect = [prediction(initial, 0.7)]
+        result, = model.segment_foods(image, [dict(detection, label="meat")])
+        self.assertEqual(result["area_px"], 30)
+
+    @patch("src.sam2_segment.SAM2Predictor")
+    def test_retry_rejects_expansion_into_another_food(self, predictor):
+        model = SAM2Segmenter(device="cpu")
+        masks = torch.zeros((2, 10, 10))
+        masks[0, :, :3] = 1
+        masks[1, :, 3:6] = 1
+        model.predictor.side_effect = [
+            [SimpleNamespace(masks=masks, boxes=SimpleNamespace(conf=torch.tensor([0.7, 0.95])))],
+            [SimpleNamespace(masks=masks.sum(0, keepdim=True),
+                             boxes=SimpleNamespace(conf=torch.tensor([0.98])))],
+        ]
+        detections = [dict(label=name, conf=0.9, bbox=[0, 0, 10, 10])
+                      for name in ("vegetable", "meat")]
+        items = model.segment_foods(np.zeros((10, 10, 3), np.uint8), detections)
+        self.assertEqual([item["raw_area_px"] for item in items], [30, 30])
+        self.assertEqual(model.predictor.call_count, 2)
+
+    @patch("src.sam2_segment.SAM2Predictor")
     def test_mask_and_area(self, predictor):
         predictor.return_value.return_value = [
             SimpleNamespace(masks=torch.ones((1, 10, 10)), boxes=None)
