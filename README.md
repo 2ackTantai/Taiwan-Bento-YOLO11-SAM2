@@ -24,7 +24,7 @@ The pipeline crops a centered rectangular tray when it finds one and otherwise u
 
 For before-and-after comparisons, keep the camera distance, angle, and tray position fixed. Cropping does not correct perspective.
 
-Model paths, the default image, and detection thresholds are in [src/config.py](src/config.py). Inference uses `weights/bento_v9.pt` and `weights/sam2.1_t.pt`.
+Model paths, the default image, and detection thresholds are in [src/config.py](src/config.py). Inference uses `weights/bento_v12.pt` and `weights/sam2.1_t.pt`.
 
 ## Quality checks
 
@@ -40,7 +40,18 @@ python -m src.main img/img.png --no-gui --expected rice_staple meat vegetable
 
 `src.main.analyze_image(frame)` returns `(items, report)`. Use `report["auto_areas"]` for downstream comparisons. It is `None` on review, including when tray detection fails or is disabled. Diagnostic masks remain available in `items`. A missing detection alone cannot establish that a portion was eaten.
 
+### Model versions
+
+V12 is the default. It finds whole braised eggs and purple rice more reliably than V9, but can still label halved braised eggs as vegetables. On the original test split it finds slightly fewer eggs (41 of 71, against 45 for V9). See [the comparison](docs/retraining_data.md#重新訓練結果).
+
+To go back to V9, set `YOLO_MODEL` to `WEIGHTS_DIR / "bento_v9.pt"` in `src/config.py`.
+
+V12 training photos include images from [food detection by Angie Tseng](https://universe.roboflow.com/angie-tseng-onjl3/food-detection-dhith) on Roboflow Universe, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Labels were remapped to four classes and some were corrected.
+
 ## V9 threshold search
+
+These thresholds were chosen for V9 and are reused by V12. The script now sweeps whichever model `YOLO_MODEL` names.
+
 
 Run `python -m src.tune_v9` on the cleaned validation split. The sweep tests 512, 640 and 768 pixels, NMS IoU of 0.35, 0.45 and 0.60, and confidence from 0.05 to 0.90 in 0.05 steps. Each class gets its own F1 optimum. Mean class F1 selects the size and NMS setting. Predictions match same-class labels one-to-one at box IoU of at least 0.50.
 
@@ -85,7 +96,42 @@ python -m src.evaluate
 python -m src.evaluate --weights path/to/best.pt
 ```
 
-Training starts from `weights/yolo11n.pt` and evaluates the best checkpoint. Standalone evaluation defaults to V9. Use `--reference` for a spot check on `datasets/real_bento_test/` and the full test split for model comparisons.
+Use `--root`, `--name` and `--project` with `src.train` to train on another cleaned dataset without replacing earlier runs. Training starts from `weights/yolo11n.pt` and evaluates the best checkpoint. Standalone evaluation defaults to V12. Use `--reference` for a spot check on `datasets/real_bento_test/` and the full test split for model comparisons.
+
+### Preparing the dataset
+
+`src.merge` writes `datasets/bento/`. Build the cleaned dataset from it, then commit the manifest so others can confirm they have the same files.
+
+```sh
+python -m src.merge
+python -m src.clean_dataset build --extra-train egg_dataset_filtered
+python -m src.clean_dataset manifest
+python -m src.clean_dataset verify
+```
+
+Omit `--extra-train` if you have no filtered egg photos. Use `--extra` for a folder already divided into `train/`, `valid/` and `test/`. Review those photos first, since they join the training split.
+
+`build` keeps each source photo in one split (test first, then valid, then train), removes repeated boxes and stops on malformed labels. It finds copies by Roboflow source name and image similarity, so check flipped or re-cropped copies by hand. Boxes labelled as two classes are reported but not changed. Record manual fixes in `configs/clean_overrides.csv`:
+
+```csv
+image,action,box,from,to
+photo_without_extension,relabel,2,vegetable,egg
+photo_without_extension,delete,3,meat,
+photo_without_extension,exclude,,,
+```
+
+`box` counts from 1 in the source label file. If you already have the `bento_clean` used for V9, do not rebuild it. Run `audit` to look for problems and `manifest` to record it. The manual cleaning behind V9 was never recorded, so `build` cannot recreate that exact dataset.
+
+### Recording per-class results
+
+```sh
+python -m src.record_metrics
+python -m src.record_metrics --split test --weights path/to/best.pt
+```
+
+The first command needs no dataset. It rechecks the photos in `configs/known_failures.csv` and appends to `reports/known_failures.csv`. With `--split`, it also appends precision, recall, F1, AP and what each labelled food was mistaken for to `reports/class_metrics.csv`. Each row carries the weights hash and dataset version, so compare rows only when `split_version` matches.
+
+See [docs/retraining_data.md](docs/retraining_data.md) for the photos needed to fix the egg and dark rice errors.
 
 ### Supplemental training photos
 
@@ -95,6 +141,8 @@ Keep all photos from one meal or video in the same split. Use only new training 
 python -m src.label_leftovers after01.jpg after02.jpg
 python -m src.train --supplement
 ```
+
+Add `--split test` to `src.label_leftovers` to save photos for scoring only. Measure them with `python -m src.record_metrics --root datasets/bento_supplement --split test`.
 
 Press a class ID (0–3), drag a box around each visible portion and press Enter. Use U to undo, S to save, E to confirm an empty tray, or Esc to skip. Include small remnants, partially eaten eggs and empty trays under the same camera setup. Save the original meal photos separately for pairing.
 

@@ -69,6 +69,8 @@ def main():
     """逐張檢查輸入照片，略過完全重複的檔案，只儲存手動確認的結果。"""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("images", type=Path, nargs="+")
+    parser.add_argument("--split", choices=["train", "test"], default="train",
+                        help="test 只用來評分，不會參與訓練")
     args = parser.parse_args()
     # 只能辨認內容完全相同的檔案。同一餐的不同照片仍要由人員放在同一組。
     by_size = defaultdict(list)
@@ -98,7 +100,7 @@ def main():
             print(photo)
             labels = label_photo(image)
             if labels is not None:
-                print(save_photo(encoded.tobytes(), labels, SUPPLEMENT_DIR / "train"))
+                print(save_photo(encoded.tobytes(), labels, SUPPLEMENT_DIR / args.split))
                 known.update(keys)
     finally:
         cv2.destroyAllWindows()

@@ -48,6 +48,7 @@ runs/
 !/weights/best.pt
 !/weights/bento_v7.pt
 !/weights/bento_v9.pt
+!/weights/bento_v12.pt
 !/weights/sam2.1_t.pt
 !/weights/yolo11n.pt
 !/weights/v4.pt
