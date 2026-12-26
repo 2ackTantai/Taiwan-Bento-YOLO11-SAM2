@@ -2,3 +2,6 @@ time,commit,weights,weights_sha256,image,food,expected,predicted,conf,correct
 2026-12-24T10:43:41+00:00,7c0efba,bento_v9.pt,c114b78a5077,img/test4.jpg,滷蛋（整顆）,egg,vegetable,0.811,False
 2026-12-24T10:43:41+00:00,7c0efba,bento_v9.pt,c114b78a5077,img/test6.jpg,滷蛋（切半）,egg,vegetable,0.781,False
 2026-12-24T10:43:41+00:00,7c0efba,bento_v9.pt,c114b78a5077,img/test6.jpg,紫米飯,rice_staple,missed,0.0,False
+2026-12-26T07:17:20+00:00,1559b99,bento_v12.pt,53c7760e3e11,img/test4.jpg,滷蛋（整顆）,egg,egg,0.88,True
+2026-12-26T07:17:20+00:00,1559b99,bento_v12.pt,53c7760e3e11,img/test6.jpg,滷蛋（切半）,egg,vegetable,0.71,False
+2026-12-26T07:17:20+00:00,1559b99,bento_v12.pt,53c7760e3e11,img/test6.jpg,紫米飯,rice_staple,rice_staple,0.925,True
