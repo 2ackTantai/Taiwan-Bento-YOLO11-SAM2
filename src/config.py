@@ -21,7 +21,7 @@ DEFAULT_IMAGE = PROJECT_ROOT / "img" / "img.png"
 
 # TRAIN_MODEL 是訓練起點，YOLO_MODEL 負責找食物，SAM2_MODEL 負責描出食物形狀。
 TRAIN_MODEL = WEIGHTS_DIR / "yolo11n.pt"
-YOLO_MODEL = WEIGHTS_DIR / "bento_v9.pt"
+YOLO_MODEL = WEIGHTS_DIR / "bento_v12.pt"
 SAM2_MODEL = WEIGHTS_DIR / "sam2.1_t.pt"
 
 # IMGSZ 用於訓練、評估和匯出。主程式辨識圖片時使用下方的 INFERENCE_IMGSZ。
@@ -33,7 +33,7 @@ IOU_THRESHOLD = 0.35
 # 順序對應標註編號 0 到 3。調換順序會讓編號對到錯的食物。
 EXPECTED_NAMES = ["rice_staple", "meat", "vegetable", "egg"]
 
-# 以下是 V9 在驗證集選出的辨識設定。調整這裡不會改變訓練尺寸。
+# 以下是 V9 在驗證集選出的辨識設定，V12 沿用同一組門檻。調整這裡不會改變訓練尺寸。
 INFERENCE_IMGSZ = 640
 CLASS_THRESHOLDS = {
     "rice_staple": CONF_THRESHOLD,
