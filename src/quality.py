@@ -60,11 +60,10 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
         area = item["raw_area_px"]
         mask = item["raw_mask"] > 0
         own = by_class[label]
-        # 同一類在這個位置出現兩次以上，例如兩個白飯框都圈到同一粒米。
-        same = np.count_nonzero(mask & (own > 1)) / area if area else 0
-        # 總數比同類數量多，表示還有其他類食物也圈到了這個像素。
-        cross = np.count_nonzero(mask & (coverage > own)) / area if area else 0
-        overlaps.append(np.count_nonzero(mask & (coverage > 1)) / area if area else 0)
+        # own > 1：同一類圈到兩次以上。coverage > own：還有其他類食物也圈到這個像素。
+        same, cross, overlap = (np.count_nonzero(mask & shared) / area if area else 0
+                                for shared in (own > 1, coverage > own, coverage > 1))
+        overlaps.append(overlap)
         same_class.append(same)
         cross_class.append(cross)
         if same:
@@ -73,7 +72,7 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
             target = reasons if cross > MAX_CROSS_OVERLAP else warnings[label]
             target.append(tag + f"跨類重疊 {cross:.1%}")
         # 同類食物完全重複時，其中一個框去重後會剩 0 像素，這是正常情況。
-        duplicate = item["status"] == "fully_overlapped" and same == 1 and area > 0
+        duplicate = item["status"] == "fully_overlapped" and same == 1
         if not duplicate and (item["status"] != "ok" or not item["area_px"] or not area):
             reasons.append(tag + f"遮罩無效 ({item['status']})")
         if item["conf"] < CLASS_THRESHOLDS[label]:

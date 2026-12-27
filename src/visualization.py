@@ -31,13 +31,7 @@ def fit_canvas(img, target_w, target_h, interp):
 def build_roi_binary_montage(items, max_cols=2, cell_w=360, cell_h=220):
     """每格左邊放彩色裁切圖 (ROI)，右邊放 SAM2 黑白遮罩。沒有可顯示的圖片時回傳 None。"""
     # 無效偵測框可能產生空圖片。全黑但有尺寸的遮罩仍要顯示，方便檢查分割結果。
-    valid_items = []
-    for item in items:
-        roi = item.get("roi")
-        binary = item.get("binary")
-        if roi is not None and roi.size and binary is not None and binary.size:
-            valid_items.append(item)
-
+    valid_items = [item for item in items if item["binary"].size]
     if not valid_items:
         return None
 
@@ -88,16 +82,7 @@ def print_results(items, resolve_overlap=True):
 
     print("\n各類食物遮罩聯集面積：")
 
-    if resolve_overlap:
-        # 已分配過的像素互斥，直接累加面積即可。
-        summary = {}
-        for item in items:
-            label = item["label"]
-            summary[label] = summary.get(label, 0) + item["area_px"]
-    else:
-        # 同一類的框可能重疊。先把這些遮罩合成一張，再算白色像素的數量。
-        summary = summarize_areas(items)
-
+    summary = summarize_areas(items)
     for label, area in summary.items():
         print(f"  {label}: {area:,} px²")
 
@@ -114,7 +99,7 @@ def show_results(image, items, show_montage=True):
     annotated = draw_detections_with_area(image, items)
     cv2.imshow("YOLO11 + SAM2 Segmentation", resize_for_display(annotated))
 
-    if show_montage and items:
+    if show_montage:
         montage = build_roi_binary_montage(items)
         if montage is not None:
             cv2.imshow("Cropped ROI | SAM2 Binary Mask", resize_for_display(montage))

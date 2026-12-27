@@ -7,10 +7,8 @@ import numpy as np
 def find_tray(image, *, min_area=0.18, rectangularity=0.86, margin=0.05):
     """從縮圖尋找大型、接近矩形且包含畫面中心的外框，無把握時回傳 None。"""
     h, w = image.shape[:2]
-    if min(h, w) < 16:
-        return None
     # 先縮小圖片找餐盒，減少要檢查的像素。最後再換回原圖座標。
-    scale = min(1.0, 800 / max(h, w))
+    scale = 800 / max(h, w, 800)
     if min(h, w) * scale < 16:
         return None
     small = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
@@ -53,22 +51,16 @@ def find_tray(image, *, min_area=0.18, rectangularity=0.86, margin=0.05):
 def restore_coordinates(items, image, bounds):
     """將裁切範圍內的框、遮罩及切片映回原圖，不縮放面積。"""
     x, y, right, bottom = bounds
+    h, w = image.shape[:2]
+    # 餐盒以外補黑色，讓遮罩跟原圖一樣大。
+    padding = ((y, h - bottom), (x, w - right))
     for item in items:
-        for key in ("bbox", "coords"):
-            a, b, c, d = item[key]
-            # 例如裁切起點在原圖右方 20 像素，小圖的 x=5 就是原圖的 x=25。
-            values = (a + x, b + y, c + x, d + y)
-            item[key] = list(values) if key == "bbox" else values
-        raw, mask = item["raw_mask"], item["mask"]
-        # 先建立跟原圖一樣大的黑色遮罩，再把餐盒內的白色區域放回去。
-        full = np.zeros(image.shape[:2], dtype=raw.dtype)
-        full[y:bottom, x:right] = raw
-        item["raw_mask"] = full
-        if mask is not raw:
-            full = np.zeros(image.shape[:2], dtype=mask.dtype)
-            full[y:bottom, x:right] = mask
-        item["mask"] = full
-        a, b, c, d = item["coords"]
+        # 例如裁切起點在原圖右方 20 像素，小圖的 x=5 就是原圖的 x=25。
+        item["bbox"] = [v + start for v, start in zip(item["bbox"], (x, y, x, y))]
+        a, b, c, d = item["coords"] = tuple(
+            v + start for v, start in zip(item["coords"], (x, y, x, y)))
+        item["raw_mask"] = np.pad(item["raw_mask"], padding)
+        item["mask"] = np.pad(item["mask"], padding)
         item["roi"] = image[b:d, a:c]
-        item["binary"] = full[b:d, a:c]
+        item["binary"] = item["mask"][b:d, a:c]
     return items

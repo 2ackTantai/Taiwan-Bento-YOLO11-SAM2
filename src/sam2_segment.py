@@ -1,11 +1,9 @@
 """用 YOLO 的食物框引導 SAM2 分割，再計算各食物占用的像素數。"""
 
-
 import cv2
 import numpy as np
 import torch
 from ultralytics.models.sam import SAM2Predictor
-
 
 from .config import SAM2_MODEL as MODEL_PATH
 
@@ -32,7 +30,6 @@ class SAM2Segmenter:
         """建立一次預測器，後續可用同一個物件處理多張圖片。"""
         if device is None:
             device = 0 if torch.cuda.is_available() else "cpu"
-        self.device = device
         self.predictor = SAM2Predictor(overrides={
             "model": str(model_path),
             "task": "segment",
@@ -46,9 +43,6 @@ class SAM2Segmenter:
 
     def segment_foods(self, image, detections, resolve_overlap=True):
         """輸入 OpenCV 的 BGR 原圖和 YOLO 偵測清單，依原順序回傳每個框的結果。"""
-        if not detections:
-            return []
-
         items = [
             dict(det, idx=i, coords=clip_bbox(det["bbox"], image.shape))
             for i, det in enumerate(detections, 1)
@@ -175,7 +169,7 @@ def summarize_areas(items):
 
 
 # 以下函式供 visualization.py 顯示結果使用，不影響分割和面積計算。
-def resize_for_display(image, max_w=1280, max_h=800, interp=cv2.INTER_AREA):
+def resize_for_display(image, max_w=1280, max_h=800):
     """等比例縮小過大的圖片，小圖保持原尺寸。"""
     h, w = image.shape[:2]
     scale = min(max_w / w, max_h / h)
@@ -183,7 +177,7 @@ def resize_for_display(image, max_w=1280, max_h=800, interp=cv2.INTER_AREA):
         return image.copy()
 
     size = (max(1, round(w * scale)), max(1, round(h * scale)))
-    return cv2.resize(image, size, interpolation=interp)
+    return cv2.resize(image, size, interpolation=cv2.INTER_AREA)
 
 
 # OpenCV 顏色順序為藍、綠、紅（BGR）。
