@@ -48,7 +48,7 @@ REVIEW_CONF_MARGIN = 0.05
 MAX_BORDERLINE_DETECTIONS = 2
 # SAM2 分數用來檢查食物輪廓，和 YOLO 的類別信心度分開判斷。
 MIN_SAM_SCORE = 0.80
-# 不同食物共用的像素達 15% 時警告，超過 35% 時暫停自動計算。
+# 和其他類食物重疊達 15% 時警告。一份食物有超過 35% 被分給其他類時，暫停自動計算。
 WARN_CROSS_OVERLAP = 0.15
 MAX_CROSS_OVERLAP = 0.35
 # 灰階亮度從 0（黑）到 255（白）。這裡檢查整個辨識區域的平均值。

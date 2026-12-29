@@ -28,7 +28,7 @@ def image_quality(frame):
 
 
 def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
-    """用去重前的遮罩找出重疊，再決定能否使用去重後的面積。"""
+    """找出食物之間的重疊，再決定能否使用去重後的面積。"""
     image = image_quality(frame)
     issues = {label: [] for label in EXPECTED_NAMES}
     warnings = {label: [] for label in EXPECTED_NAMES}
@@ -68,9 +68,12 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
         cross_class.append(cross)
         if same:
             warnings[label].append(tag + f"同類重疊 {same:.1%}，面積已去重")
-        if cross >= WARN_CROSS_OVERLAP:
-            target = reasons if cross > MAX_CROSS_OVERLAP else warnings[label]
-            target.append(tag + f"跨類重疊 {cross:.1%}")
+        # 重疊分給別類食物後，這份食物少掉的比例。少掉太多代表框或類別可能有錯。
+        lost = np.count_nonzero(mask & (coverage > own) & (item["mask"] == 0)) / area if area else 0
+        if lost > MAX_CROSS_OVERLAP:
+            reasons.append(tag + f"跨類重疊 {cross:.1%}，其中 {lost:.1%} 已分給其他食物")
+        elif cross >= WARN_CROSS_OVERLAP:
+            warnings[label].append(tag + f"跨類重疊 {cross:.1%}")
         # 同類食物完全重複時，其中一個框去重後會剩 0 像素，這是正常情況。
         duplicate = item["status"] == "fully_overlapped" and same == 1
         if not duplicate and (item["status"] != "ok" or not item["area_px"] or not area):

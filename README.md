@@ -28,7 +28,7 @@ Model paths, the default image, and detection thresholds are in [src/config.py](
 
 ## Quality checks
 
-Both `PASS` and `WARNING` release areas for downstream comparisons. Same-class overlap counts once and triggers a warning. For each raw mask, overlap with other classes below 15% is acceptable, 15–35% triggers a warning, and more than 35% requires `REVIEW`.
+Both `PASS` and `WARNING` release areas for downstream comparisons. Same-class overlap counts once and triggers a warning. Shared pixels go to the smaller food. For each raw mask, overlap with other classes of 15% or more triggers a warning. Losing more than 35% of a mask to other classes requires `REVIEW`.
 
 Up to two detections within 0.05 above their class thresholds trigger a warning. More require review. Image quality issues, missing expected classes, invalid masks and low SAM2 scores still block automatic use. These thresholds are heuristics and need validation on your camera setup.
 

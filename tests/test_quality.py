@@ -29,13 +29,24 @@ class QualityTests(unittest.TestCase):
         self.assertTrue(report["issues"]["meat"])
         self.assertIsNone(report["auto_areas"])
 
-    def test_raw_masks_flag_even_the_higher_priority_item(self):
+    def test_same_food_with_two_labels_needs_review(self):
         rice = dict(self.egg, label="rice_staple", area_px=0, status="fully_overlapped",
                     mask=np.zeros_like(self.egg["mask"]))
         report = check_quality(self.frame, [self.egg, rice], "auto", ["egg", "rice_staple"])
         self.assertEqual(report["overlap_fractions"], [1, 1])
-        self.assertTrue(report["issues"]["egg"])
+        self.assertTrue(report["warnings"]["egg"])
+        self.assertTrue(report["issues"]["rice_staple"])
         self.assertIsNone(report["auto_areas"])
+
+    def test_small_food_that_keeps_its_overlap_only_warns(self):
+        raw = np.zeros((80, 80), np.uint8)
+        raw[10:60, 10:20] = 255
+        meat = dict(self.egg, label="meat", raw_mask=raw, raw_area_px=500, area_px=400,
+                    mask=np.where(self.egg["mask"], 0, raw).astype(np.uint8))
+        report = check_quality(self.frame, [self.egg, meat], "auto", ["egg", "meat"])
+        self.assertEqual(report["cross_class_overlap"], [1, 0.2])
+        self.assertEqual(report["status"], "WARNING")
+        self.assertEqual(report["auto_areas"], {"egg": 100, "meat": 400})
 
     def test_same_class_duplicate_has_no_extra_area(self):
         duplicate = dict(self.egg, area_px=0, status="fully_overlapped",
