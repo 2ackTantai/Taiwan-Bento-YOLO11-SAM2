@@ -24,7 +24,7 @@ Before YOLO runs, the pipeline separates the tray from the table by color and ed
 
 For before-and-after comparisons, keep the camera distance, angle, and tray position fixed. Cropping does not correct perspective.
 
-Model paths, the default image, and detection thresholds are in [src/config.py](src/config.py). Inference uses `weights/bento_v12.pt` and `weights/sam2.1_t.pt`.
+Model paths, the default image, and detection thresholds are in [src/config.py](src/config.py). Inference uses `weights/bento_v13.pt` and `weights/sam2.1_t.pt`.
 
 ## Quality checks
 
@@ -42,15 +42,17 @@ python -m src.main img/img.png --no-gui --expected rice_staple meat vegetable
 
 ### Model versions
 
-V12 is the default. It finds whole braised eggs and purple rice more reliably than V9, but can still label halved braised eggs as vegetables. On the original test split it finds slightly fewer eggs (41 of 71, against 45 for V9). See [the comparison](docs/retraining_data.md#重新訓練結果).
+V13 is the default. It adds 166 photos to the V12 data and labels corn as a vegetable. mAP50 on 30 held-out bentos rises from 0.566 to 0.654, and stays level on the 622-photo test split (0.699 to 0.703). It can still label halved braised eggs as rice.
 
-To go back to V9, set `YOLO_MODEL` to `WEIGHTS_DIR / "bento_v9.pt"` in `src/config.py`.
+V12 finds whole braised eggs and purple rice more reliably than V9, but can still label halved braised eggs as vegetables. On the original test split it finds slightly fewer eggs (41 of 71, against 45 for V9). See [the comparison](docs/retraining_data.md#重新訓練結果).
 
-V12 training photos include images from [food detection by Angie Tseng](https://universe.roboflow.com/angie-tseng-onjl3/food-detection-dhith) on Roboflow Universe, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Labels were remapped to four classes and some were corrected.
+To use an older model, set `YOLO_MODEL` to `WEIGHTS_DIR / "bento_v12.pt"` or `"bento_v9.pt"` in `src/config.py`.
+
+V12 and V13 training photos include images from [food detection by Angie Tseng](https://universe.roboflow.com/angie-tseng-onjl3/food-detection-dhith) on Roboflow Universe, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Labels were remapped to four classes and some were corrected.
 
 ## V9 threshold search
 
-These thresholds were chosen for V9 and are reused by V12. The script now sweeps whichever model `YOLO_MODEL` names.
+These thresholds were chosen for V9 and are reused by V13. The script now sweeps whichever model `YOLO_MODEL` names.
 
 
 Run `python -m src.tune_v9` on the cleaned validation split. The sweep tests 512, 640 and 768 pixels, NMS IoU of 0.35, 0.45 and 0.60, and confidence from 0.05 to 0.90 in 0.05 steps. Each class gets its own F1 optimum. Mean class F1 selects the size and NMS setting. Predictions match same-class labels one-to-one at box IoU of at least 0.50.
