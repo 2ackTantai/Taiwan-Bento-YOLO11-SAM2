@@ -33,13 +33,13 @@ IOU_THRESHOLD = 0.35
 # 順序對應標註編號 0 到 3。調換順序會讓編號對到錯的食物。
 EXPECTED_NAMES = ["rice_staple", "meat", "vegetable", "egg"]
 
-# 以下是 V9 在驗證集選出的辨識設定，V13 沿用同一組門檻。調整這裡不會改變訓練尺寸。
+# 蛋的門檻依 V13 在驗證集的結果調整，其餘沿用 V9 選出的設定。調整這裡不會改變訓練尺寸。
 INFERENCE_IMGSZ = 640
 CLASS_THRESHOLDS = {
     "rice_staple": CONF_THRESHOLD,
     "meat": CONF_THRESHOLD,
     "vegetable": 0.35,
-    "egg": 0.15,
+    "egg": 0.35,
 }
 
 # 以下設定用來檢查已找到的食物。分數高出偵測門檻不到 0.05 時，先標記為接近門檻。

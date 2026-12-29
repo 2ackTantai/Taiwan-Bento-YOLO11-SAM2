@@ -52,7 +52,7 @@ V12 and V13 training photos include images from [food detection by Angie Tseng](
 
 ## V9 threshold search
 
-These thresholds were chosen for V9 and are reused by V13. The script now sweeps whichever model `YOLO_MODEL` names.
+The egg threshold (0.35) comes from a V13 sweep on 999 validation photos. The other settings were chosen for V9 and kept, because the full V13 profile missed more meat and rice on 30 held-out bentos. The script sweeps whichever model `YOLO_MODEL` names.
 
 
 Run `python -m src.tune_v9` on the cleaned validation split. The sweep tests 512, 640 and 768 pixels, NMS IoU of 0.35, 0.45 and 0.60, and confidence from 0.05 to 0.90 in 0.05 steps. Each class gets its own F1 optimum. Mean class F1 selects the size and NMS setting. Predictions match same-class labels one-to-one at box IoU of at least 0.50.

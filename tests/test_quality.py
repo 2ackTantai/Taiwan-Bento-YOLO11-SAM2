@@ -59,7 +59,7 @@ class QualityTests(unittest.TestCase):
                 self.assertEqual(report["auto_areas"] is None, status == "REVIEW")
 
     def test_warning_cannot_override_blockers(self):
-        egg = dict(self.egg, conf=0.17)
+        egg = dict(self.egg, conf=0.37)
         for count, tray, status in [(1, "auto", "WARNING"), (2, "auto", "WARNING"),
                                     (3, "auto", "REVIEW"), (1, "missing", "REVIEW"),
                                     (1, "cut_off", "REVIEW")]:
