@@ -20,7 +20,7 @@ python -m src.main img/img.png
 python -m src.main img/test2.jpg img/test3.jpg --no-gui
 ```
 
-The pipeline crops a centered rectangular tray when it finds one and otherwise uses the full image. It maps boxes and masks back to the original image. Use `--no-roi` to skip cropping or `--roi X1 Y1 X2 Y2` to set a fixed crop. The right and bottom edges are exclusive.
+Before YOLO runs, the pipeline separates the tray from the table by color and edges, whatever the tray shape or camera direction, and crops to it. It uses the full image when it cannot tell them apart. Food touching the edge of the crop or photo may be incomplete, so the result is marked `REVIEW`. It maps boxes and masks back to the original image. Use `--no-roi` to skip cropping or `--roi X1 Y1 X2 Y2` to set a fixed crop. The right and bottom edges are exclusive.
 
 For before-and-after comparisons, keep the camera distance, angle, and tray position fixed. Cropping does not correct perspective.
 
@@ -38,7 +38,7 @@ All four classes are expected by default. For a known menu, specify the expected
 python -m src.main img/img.png --no-gui --expected rice_staple meat vegetable
 ```
 
-`src.main.analyze_image(frame)` returns `(items, report)`. Use `report["auto_areas"]` for downstream comparisons. It is `None` on review, including when tray detection fails or is disabled. Diagnostic masks remain available in `items`. A missing detection alone cannot establish that a portion was eaten.
+`src.main.analyze_image(frame)` returns `(items, report)`. Use `report["auto_areas"]` for downstream comparisons. It is `None` on review, including when tray detection fails, food touches the edge, or cropping is disabled. Diagnostic masks remain available in `items`. A missing detection alone cannot establish that a portion was eaten.
 
 ### Model versions
 
@@ -67,7 +67,7 @@ Run `python -m src.tune_v9 --test` to compare the original and configured profil
 
 | Command | Controls |
 | --- | --- |
-| `python tests/test_tray_roi.py` | Adjust minimum area, rectangularity, and crop margin. |
+| `python tests/test_tray_roi.py` | Adjust minimum area and crop margin. |
 | `python tests/test_yolo_detect.py` | Set confidence to zero for class defaults or override all classes. Adjust NMS IoU. |
 | `python tests/test_sam2_segment.py` | Drag a box, press Enter to confirm, then Esc to segment. Toggle overlap removal or press R to reselect. |
 

@@ -15,7 +15,7 @@ if __name__ == "__main__" and not __package__:
 from .config import DEFAULT_IMAGE, EXPECTED_NAMES
 from .quality import check_quality, print_quality
 from .sam2_segment import SAM2Segmenter
-from .tray_roi import find_tray, restore_coordinates
+from .tray_roi import find_tray, restore_coordinates, touches_edge
 from .visualization import print_results, show_results
 from .yolo_detect import detect_foods
 
@@ -61,6 +61,8 @@ def analyze_image(image, *, roi="auto", expected=EXPECTED_NAMES):
     else:
         tray_status = "manual" if roi else "disabled"
     items = process_image(image, roi=roi)
+    if tray_status == "auto" and touches_edge(items, roi):
+        tray_status = "cut_off"
     frame = image
     if roi:
         x, y, right, bottom = roi

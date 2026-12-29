@@ -17,7 +17,7 @@ IMPORT_CLASSES = PROJECT_ROOT / "configs" / "import_classes.yaml"
 REPORTS_DIR = PROJECT_ROOT / "reports"
 RUNS_DIR = PROJECT_ROOT / "runs"
 WEIGHTS_DIR = PROJECT_ROOT / "weights"
-DEFAULT_IMAGE = PROJECT_ROOT / "img" / "img.png"
+DEFAULT_IMAGE = PROJECT_ROOT / "img" / "test4.jpg"
 
 # TRAIN_MODEL 是訓練起點，YOLO_MODEL 負責找食物，SAM2_MODEL 負責描出食物形狀。
 TRAIN_MODEL = WEIGHTS_DIR / "yolo11n.pt"

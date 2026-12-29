@@ -97,6 +97,7 @@ def check_quality(frame, items, tray_status, expected=EXPECTED_NAMES):
 def print_quality(report):
     """逐類列出警告和需要人工檢查的原因，編號對應畫面中的食物框。"""
     tray = {"auto": "正常", "manual": "手動指定", "missing": "找不到可靠外框",
+            "cut_off": "食物貼到邊緣，可能沒有完整入鏡",
             "disabled": "已停用，需確認範圍"}
     print("\n========== 辨識品質分析 ==========")
     print("圖片品質：" + ("、".join(report["image"]["issues"]) or "正常"))
@@ -114,7 +115,7 @@ def print_quality(report):
     print(f"整體狀態：{report['status']}")
     if report["image"]["issues"]:
         print("建議：請調整光線與對焦後重新拍攝。")
-    if report["tray"] in ("missing", "disabled"):
+    if report["tray"] in ("missing", "cut_off", "disabled"):
         print("建議：請確認餐盒位置或手動指定 ROI。")
     names = dict(zip(EXPECTED_NAMES, ["白飯或主食", "肉類", "蔬菜", "蛋類"]))
     flagged = [names[label] for label, reasons in report["issues"].items() if reasons]

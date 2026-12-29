@@ -1,7 +1,12 @@
+import sys
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
+
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.main import analyze_image
 from src.quality import check_quality
@@ -56,7 +61,8 @@ class QualityTests(unittest.TestCase):
     def test_warning_cannot_override_blockers(self):
         egg = dict(self.egg, conf=0.17)
         for count, tray, status in [(1, "auto", "WARNING"), (2, "auto", "WARNING"),
-                                    (3, "auto", "REVIEW"), (1, "missing", "REVIEW")]:
+                                    (3, "auto", "REVIEW"), (1, "missing", "REVIEW"),
+                                    (1, "cut_off", "REVIEW")]:
             report = check_quality(self.frame, [egg]*count, tray, ["egg"])
             self.assertEqual(report["status"], status)
             self.assertEqual(report["auto_areas"] is None, status == "REVIEW")
@@ -96,3 +102,7 @@ class SweepTests(unittest.TestCase):
                          [(1, 0.9, False), (0, 0.8, True), (0, 0.3, False)])
         self.assertEqual(metrics([3, 1, 2])["miss_rate"], 0.4)
         self.assertAlmostEqual(metrics([3, 1, 2])["f1"], 2/3)
+
+
+if __name__ == "__main__":
+    unittest.main()
