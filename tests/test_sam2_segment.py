@@ -37,6 +37,21 @@ class Sam2Tests(unittest.TestCase):
         self.assertEqual(SAM2Segmenter(device="cpu").segment_foods(image, []), [])
         predictor.return_value.set_image.assert_not_called()
 
+    def test_overlap_goes_to_smaller_food(self):
+        image = np.zeros((10, 10, 3), np.uint8)
+
+        def item(idx, label, conf, right):
+            mask = np.zeros((10, 10), np.uint8)
+            mask[:, :right] = 255
+            return dict(idx=idx, label=label, conf=conf, sam_score=0.9, status="ok",
+                        coords=(0, 0, 10, 10), raw_mask=mask, raw_area_px=10 * right)
+
+        meat, rice = finalize_masks(image, [item(1, "meat", 0.9, 8), item(2, "rice_staple", 0.5, 3)])
+        self.assertEqual((meat["area_px"], rice["area_px"]), (50, 30))
+        # 面積相同時，信心度高的優先。
+        low, high = finalize_masks(image, [item(1, "meat", 0.5, 4), item(2, "egg", 0.9, 4)])
+        self.assertEqual((low["area_px"], high["area_px"]), (0, 40))
+
 
 def select_boxes(image):
     display = resize_for_display(image)

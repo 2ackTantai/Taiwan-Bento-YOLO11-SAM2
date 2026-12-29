@@ -114,10 +114,8 @@ class SAM2Segmenter:
 
 
 def _overlap_priority(item):
-    """非飯類先分配。組內依 SAM 分數、YOLO 信心度由高到低，平手時編號小的優先。"""
-    is_rice = item["label"] == "rice_staple"
-    score = item["sam_score"] if item["sam_score"] is not None else -1
-    return is_rice, -score, -item["conf"], item["idx"]
+    """面積小的先分配，因為大塊食物的遮罩常蓋到旁邊的小塊。面積相同時，YOLO 信心度高的優先。"""
+    return item["raw_area_px"], -item["conf"], item["idx"]
 
 
 def finalize_masks(image, items, resolve_overlap=True):
