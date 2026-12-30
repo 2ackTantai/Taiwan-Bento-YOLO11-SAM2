@@ -24,7 +24,7 @@ from .model_server import request_image
 @cache
 def get_segmenter():
     """第一次使用時載入 SAM2，後續圖片共用。"""
-    from ..sam2_segment import SAM2Segmenter
+    from .sam2_segment import SAM2Segmenter
 
     return SAM2Segmenter()
 
@@ -57,7 +57,7 @@ def analyze_image(image):
 def build_windows(image, items, roi, montage):
     """回傳視窗標題和縮小後的結果圖。"""
     import cv2
-    from ..sam2_segment import draw_detections_with_area, resize_for_display
+    from .sam2_segment import draw_detections_with_area, resize_for_display
     from ..visualization import build_roi_binary_montage
 
     if roi:
