@@ -24,6 +24,12 @@ Before YOLO runs, the pipeline separates the tray from the table by color and ed
 
 For before-and-after comparisons, keep the camera distance, angle, and tray position fixed. Cropping does not correct perspective.
 
+```sh
+python -m src.compare_meal before.jpg after.jpg --expected rice_staple meat vegetable
+```
+
+This adds up each class, scales the after-meal areas to the before-meal photo by tray crop size, and prints the area before, after and eaten. It also shows both photos side by side with the converted areas; add `--no-gui` to skip the window. Scaling means the two photos may differ in resolution. When the two detected tray crops overlap by at least 95%, the after photo reuses the before crop; otherwise it keeps its own crop and prints a warning. It gives no eaten area when a class is missing from either photo or grows by more than 5% after the meal, for example when a portion was missed. Rice areas include the meat in both photos, because the meat sits on the rice. This is wrong for boxes that hold meat in its own compartment. Areas from photos marked `REVIEW` are for reference only.
+
 Model paths, the default image, and detection thresholds are in [src/config.py](src/config.py). Inference uses `weights/bento_v14.pt` and `weights/sam2.1_t.pt`.
 
 ## Quality checks
