@@ -6,7 +6,7 @@ from ultralytics import YOLO
 
 from ..config import CLASS_THRESHOLDS, IOU_THRESHOLD, WEIGHTS_DIR
 
-NCNN_MODEL = WEIGHTS_DIR / "v13_640_ncnn_model"
+NCNN_MODEL = WEIGHTS_DIR / "v14_640_ncnn_model"
 IMGSZ = 640  # 匯出時已固定，改尺寸需要重新匯出模型
 
 

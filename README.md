@@ -42,7 +42,7 @@ python -m src.main img/img.png --no-gui --expected rice_staple meat vegetable
 
 ### Model versions
 
-V14 is the default. It uses the same photos and training settings as V13 with corrected labels: each visible rice portion has its own box, and pumpkin and sweet potato count as vegetables. On the corrected labels, mAP50 rises from 0.593 to 0.730 on 30 held-out bentos and from 0.696 to 0.719 on the 622-photo test split. It can still label glass noodles as egg and halved braised eggs as vegetables. The Raspberry Pi programs in `src/raspberry_pi/` still use V13.
+V14 is the default. It uses the same photos and training settings as V13 with corrected labels: each visible rice portion has its own box, and pumpkin and sweet potato count as vegetables. On the corrected labels, mAP50 rises from 0.593 to 0.730 on 30 held-out bentos and from 0.696 to 0.719 on the 622-photo test split. It can still label glass noodles as egg and halved braised eggs as vegetables. The Raspberry Pi programs in `src/raspberry_pi/` use the NCNN export of V14.
 
 V13 adds 166 photos to the V12 data and labels corn as a vegetable. mAP50 on 30 held-out bentos rises from 0.566 to 0.654, and stays level on the 622-photo test split (0.699 to 0.703). It can still label halved braised eggs as rice.
 
