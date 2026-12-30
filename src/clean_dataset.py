@@ -251,8 +251,9 @@ def report_problems(samples):
     print(f"同一位置標成不同類別：{len(conflicts)}（請人工確認後寫進修正表）")
     for sample, (a, b) in conflicts[:20]:
         print(f"  {sample.split}/{sample.image.name}：{EXPECTED_NAMES[a]} / {EXPECTED_NAMES[b]}")
-    # img/ 的照片用來檢查已知錯誤，進了訓練集就不能證明模型學會了。
-    examples = [Sample("test", p) for p in sorted((PROJECT_ROOT / "img").iterdir())
+    # img/ 和 img_test/ 的照片用來檢查已知錯誤，進了訓練集就不能證明模型學會了。
+    examples = [Sample("test", p) for folder in ("img", "img_test")
+                for p in sorted((PROJECT_ROOT / folder).iterdir())
                 if p.suffix.lower() in IMAGE_EXTS]
     train = [s for s in samples if s.split == "train"]
     for group in group_samples(examples + train):

@@ -117,7 +117,8 @@ def main():
         sources.update((id(s), folder.name) for s in samples)
     existing = load_dataset(args.clean_root)
     # 範例圖和先前的補充照片也要避開，才能維持評分公平。
-    existing += [Sample("test", p) for folder in (PROJECT_ROOT / "img", *args.output.glob("*/images"))
+    existing += [Sample("test", p) for folder in (PROJECT_ROOT / "img", PROJECT_ROOT / "img_test",
+                                                         *args.output.glob("*/images"))
                  for p in sorted(folder.iterdir()) if p.suffix.lower() in IMAGE_EXTS]
     kept, duplicates = assign_splits(imported, existing)
     print(f"與現有資料重複而略過：{duplicates}")
