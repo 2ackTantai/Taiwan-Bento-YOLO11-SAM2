@@ -10,7 +10,7 @@ if __name__ == "__main__" and not __package__:
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.compare_meal import compare_areas, measure, reuse_roi
+from src.compare_meal import compare_areas, measure, remaining_text, reuse_roi
 
 
 class CompareMealTests(unittest.TestCase):
@@ -32,11 +32,13 @@ class CompareMealTests(unittest.TestCase):
         rows = compare_areas(before, after, before_tray / after_tray)
         self.assertEqual(rows, {"vegetable": (600, 600, 0, "")})
 
-    def test_missing_tray_stops(self):
+    def test_missing_tray_uses_whole_photo_and_needs_review(self):
         with patch("src.compare_meal.cv2.imread", return_value=np.zeros((9, 9, 3), np.uint8)), \
-                patch("src.compare_meal.find_tray", return_value=None):
-            with self.assertRaises(ValueError):
-                measure(Path("x.jpg"))
+                patch("src.compare_meal.find_tray", return_value=None), \
+                patch("src.compare_meal.analyze_image", return_value=([], {"status": "PASS"})) as analyze:
+            _, tray_area, report, _ = measure(Path("x.jpg"))
+        self.assertEqual(analyze.call_args.kwargs["roi"], (0, 0, 9, 9))
+        self.assertEqual((tray_area, report["status"], report["tray"]), (81, "REVIEW", "missing"))
 
     def test_roi_is_reused_only_when_tray_stays(self):
         before = (100, 100, 900, 700), (800, 1000)
@@ -73,6 +75,11 @@ class CompareMealTests(unittest.TestCase):
                              {"rice_staple": 600, "meat": 200}, 0.5)
         self.assertEqual(rows["rice_staple"], (500, 400, 100, ""))
         self.assertEqual(rows["meat"], (400, 100, 300, ""))
+
+    def test_remaining_percentage(self):
+        self.assertEqual(remaining_text(200, 150), "25%")
+        self.assertEqual(remaining_text(200, 0), "100%")
+        self.assertEqual(remaining_text(0, None), "N/A")
 
     def test_small_growth_counts_as_untouched(self):
         self.assertEqual(compare_areas({"meat": 1000}, {"meat": 1040}, 1)["meat"][2], 0)

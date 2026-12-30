@@ -17,11 +17,11 @@ IMPORT_CLASSES = PROJECT_ROOT / "configs" / "import_classes.yaml"
 REPORTS_DIR = PROJECT_ROOT / "reports"
 RUNS_DIR = PROJECT_ROOT / "runs"
 WEIGHTS_DIR = PROJECT_ROOT / "weights"
-DEFAULT_IMAGE = PROJECT_ROOT / "img" / "img.png"
+DEFAULT_IMAGE = PROJECT_ROOT / "full_and_leftover" / "bento3_left.jpg"
 
 # TRAIN_MODEL 是訓練起點，YOLO_MODEL 負責找食物，SAM2_MODEL 負責描出食物形狀。
 TRAIN_MODEL = WEIGHTS_DIR / "yolo11n.pt"
-YOLO_MODEL = WEIGHTS_DIR / "bento_v14.pt"
+YOLO_MODEL = WEIGHTS_DIR / "bento_v13.pt"
 SAM2_MODEL = WEIGHTS_DIR / "sam2.1_t.pt"
 
 # IMGSZ 用於訓練、評估和匯出。主程式辨識圖片時使用下方的 INFERENCE_IMGSZ。
