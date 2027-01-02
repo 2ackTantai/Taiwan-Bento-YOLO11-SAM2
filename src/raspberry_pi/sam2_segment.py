@@ -1,4 +1,4 @@
-"""樹莓派版 SAM2 分割，複製自 src/sam2_segment.py，輸入縮小為 768 以加快速度。"""
+"""樹莓派版 SAM2 分割，複製自 src/sam2_segment.py，輸入縮小為 512 以加快速度。"""
 
 import cv2
 import numpy as np
@@ -34,7 +34,7 @@ class SAM2Segmenter:
             "model": str(model_path),
             "task": "segment",
             "mode": "predict",
-            "imgsz": 768,  # 餐前餐後要用同一尺寸，面積才能比較
+            "imgsz": 512,  # 餐前餐後要用同一尺寸，面積才能比較
             "conf": SAM_CONF,
             "device": device,
             "save": False,

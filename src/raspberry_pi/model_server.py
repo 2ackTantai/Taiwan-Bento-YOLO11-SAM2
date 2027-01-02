@@ -25,6 +25,17 @@ def check_user(conn):
 
 
 def request_image(path, gui, montage):
+    """請服務辨識一張圖片。"""
+    return send_request(dict(path=str(path.resolve()), gui=gui, montage=montage))
+
+
+def request_compare(before, after, expected, gui, roi=None):
+    """請服務比較餐前和餐後照片。"""
+    return send_request(dict(before=str(before.resolve()), after=str(after.resolve()),
+                             expected=expected, gui=gui, roi=roi))
+
+
+def send_request(request):
     """只有服務未啟動時回傳 None，避免推論錯誤時又載入第二份模型。"""
     with socket.socket(socket.AF_UNIX) as conn:
         conn.settimeout(180)
@@ -33,7 +44,6 @@ def request_image(path, gui, montage):
         except ConnectionRefusedError:
             return None
         check_user(conn)
-        request = dict(path=str(path.resolve()), gui=gui, montage=montage)
         conn.sendall(json.dumps(request).encode() + b"\n")
         with conn.makefile("rb") as stream:
             response = json.load(stream)
@@ -51,12 +61,16 @@ def request_image(path, gui, montage):
     return response["report"], windows
 
 
-def handle(conn, analyze):
+def handle(conn, analyze, compare):
     import cv2
 
     with conn.makefile("rb") as stream:
         request = json.loads(stream.readline(65536))
-    report, windows = analyze(Path(request["path"]), request["gui"], request["montage"])
+    if "before" in request:
+        report, windows = compare(Path(request["before"]), Path(request["after"]),
+                                  request["expected"], request["gui"], request.get("roi"))
+    else:
+        report, windows = analyze(Path(request["path"]), request["gui"], request["montage"])
     # 僅傳送顯示用縮圖，不傳送完整遮罩或模型物件。
     frames = {}
     for title, frame in windows.items():
@@ -76,8 +90,10 @@ def serve():
                 raise SystemExit("模型服務已在執行。") from error
             raise
         listener.listen(4)
-        print("正在載入 YOLO NCNN 和 SAM2…", flush=True)
+        from ..config import YOLO_MODEL
+        print(f"正在載入 YOLO（{YOLO_MODEL.name}）和 SAM2…", flush=True)
         import numpy as np
+        from .compare_meal import compare
         from .main import analyze, get_segmenter
         from .yolo_detect import IMGSZ, detect_foods
 
@@ -92,7 +108,7 @@ def serve():
                 try:
                     check_user(conn)
                     try:
-                        response = handle(conn, analyze)
+                        response = handle(conn, analyze, compare)
                     except Exception as error:
                         response = {"error": str(error)}
                     conn.sendall(json.dumps(response).encode())

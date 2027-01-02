@@ -1,22 +1,18 @@
-"""樹莓派版食物偵測，使用 NCNN 模型。門檻沿用 src/config.py。"""
+"""樹莓派版食物偵測，使用原始的 .pt 模型。模型和門檻沿用 src/config.py。"""
 
 from functools import cache
 
 from ultralytics import YOLO
 
-from ..config import CLASS_THRESHOLDS, IOU_THRESHOLD, WEIGHTS_DIR
-
-NCNN_MODEL = WEIGHTS_DIR / "v14_640_ncnn_model"
-IMGSZ = 640  # 匯出時已固定，改尺寸需要重新匯出模型
+from ..config import CLASS_THRESHOLDS, INFERENCE_IMGSZ as IMGSZ, IOU_THRESHOLD, YOLO_MODEL
 
 
 @cache
 def get_model():
     """第一次使用時載入模型，後續圖片共用。"""
-    if not NCNN_MODEL.is_dir():
-        raise FileNotFoundError(f"找不到 NCNN 模型資料夾：{NCNN_MODEL}")
-    # 直接指定 task，避免 Ultralytics 自行猜測並顯示警告。
-    return YOLO(str(NCNN_MODEL), task="detect")
+    if not YOLO_MODEL.is_file():
+        raise FileNotFoundError(f"找不到 YOLO 模型：{YOLO_MODEL}")
+    return YOLO(str(YOLO_MODEL))
 
 
 def detect_foods(image):

@@ -1,4 +1,4 @@
-"""樹莓派辨識程式，使用 NCNN 版 YOLO 和 SAM2。
+"""樹莓派辨識程式，使用 YOLO 和 SAM2。
 
 模型服務（model_server.py）已啟動時交給服務處理，否則自行載入模型。
 """
@@ -15,7 +15,7 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     __package__ = "src.raspberry_pi"
 
-from ..config import DEFAULT_IMAGE
+from ..config import DEFAULT_IMAGE, EXPECTED_NAMES
 from .model_server import request_image
 
 # 使用模型服務時，用戶端不需要載入 PyTorch，所以相關模組在函式內才匯入。
@@ -29,13 +29,15 @@ def get_segmenter():
     return SAM2Segmenter()
 
 
-def analyze_image(image):
-    """回傳每份食物的辨識結果和品質報告，流程與 src/main.py 的自動模式相同。"""
+def analyze_image(image, *, roi=None, expected=EXPECTED_NAMES):
+    """回傳每份食物的辨識結果和品質報告。沒有指定 roi 時自動找餐盒，流程與 src/main.py 相同。"""
     from ..quality import check_quality
     from ..tray_roi import find_tray, restore_coordinates, touches_edge
     from .yolo_detect import detect_foods
 
-    roi = find_tray(image)
+    manual = roi is not None
+    if not manual:
+        roi = find_tray(image)
     frame = image
     if roi:
         x, y, right, bottom = roi
@@ -46,10 +48,10 @@ def analyze_image(image):
         if roi:
             # 把裁切圖上的位置搬回原圖。
             items = restore_coordinates(items, image, roi)
-    tray_status = "auto" if roi else "missing"
-    if roi and touches_edge(items, roi):
+    tray_status = "manual" if manual else "auto" if roi else "missing"
+    if tray_status == "auto" and touches_edge(items, roi):
         tray_status = "cut_off"
-    report = check_quality(frame, items, tray_status)
+    report = check_quality(frame, items, tray_status, expected)
     report["roi"] = roi
     return items, report
 
